@@ -23,8 +23,33 @@ body.is-admin section.admin-only:not([hidden]) {
   box-shadow: var(--shadow-md);
 }
 
+.login-dialog {
+  border-top: 4px solid var(--gold-500, #d4a62a);
+}
+
 .login-dialog::backdrop {
-  background: rgba(4, 48, 31, 0.5);
+  background: rgba(4, 36, 24, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.login-form .form-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.login-form .form-error:empty {
+  display: none;
+}
+
+.login-form input:focus-visible {
+  outline: none;
+  border-color: var(--gold-500, #d4a62a);
+  box-shadow: 0 0 0 3px rgba(212, 166, 42, 0.3);
+}
+
+.login-form .login-actions {
+  margin-top: 6px;
 }
 
 .login-form {

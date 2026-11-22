@@ -475,21 +475,21 @@ function playRouteAnimation() {
   line.style.strokeDashoffset = `${length}`;
   line.getBoundingClientRect(); // commit the hidden state before animating
 
-  // Drawn slowly and calmly so it is easy to follow; longer routes take a little longer.
-  const seconds = Math.max(6, Math.min(2.8, Math.max(1.2, length / 900)) * 3);
+  // One steady speed from start to finish (no slowing down near the end); longer routes simply take longer.
+  const seconds = Math.max(1.5, length / 150);
   line.style.transition = reduceMotion.matches
     ? 'none'
-    : `stroke-dashoffset ${seconds}s cubic-bezier(0.2, 0.7, 0.2, 1)`;
+    : `stroke-dashoffset ${seconds}s linear`;
   line.style.strokeDashoffset = '0';
 
   $('start-marker').classList.add('visible');
   $('end-marker').classList.add('visible');
 
-  // The arrow pops in as the line reaches the stairs / elevator.
+  // The up/down arrow fades in almost straight away instead of waiting for the line to finish.
   const arrow = svgRoot.querySelector('#end-arrow.visible');
   if (arrow) {
     arrow.classList.remove('visible');
-    arrow.style.transitionDelay = reduceMotion.matches ? '0s' : `${seconds * 0.85}s`;
+    arrow.style.transitionDelay = '0s';
     arrow.getBoundingClientRect();
     arrow.classList.add('visible');
   }

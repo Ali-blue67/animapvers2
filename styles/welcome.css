@@ -19,7 +19,12 @@
 
 /* Admin login (top right) on the welcome page */
 .welcome-top .header-actions {
+  display: flex;
+  align-items: center;
   margin-left: auto;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .welcome-top .header-btn {
@@ -34,8 +39,12 @@
   color: var(--green-800);
 }
 
-.welcome-top .admin-badge {
-  background: var(--green-100);
+/* Admin mode on the welcome page: same green, gold highlights (the badge keeps its gold from admin.css) */
+body.is-admin .welcome-top .header-btn {
+  border-color: var(--gold-500, #d4a62a);
+}
+body.is-admin .welcome-top .brand-mark {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--gold-500, #d4a62a);
 }
 
 
