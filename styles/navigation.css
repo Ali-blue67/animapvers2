@@ -425,42 +425,6 @@
 .swatch.cat-purple { border-color: #7c3aed; background: rgba(139, 92, 246, 0.18); }
 .swatch-pwd { border-color: #4aa3e0; background: #cfe8fb; }
 
-/* ---- PWD notice ---- */
-.notice-dialog {
-  width: min(440px, calc(100% - 32px));
-  margin: auto;
-  padding: 26px;
-  border: 0;
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
-  text-align: center;
-}
-
-.notice-dialog::backdrop {
-  background: rgba(4, 48, 31, 0.5);
-}
-
-.notice-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 12px;
-  border-radius: 50%;
-  background: #fff4d6;
-  color: #b45309;
-}
-
-.notice-dialog h2 {
-  margin-bottom: 8px;
-  font-size: 1.25rem;
-}
-
-.notice-dialog p {
-  margin-bottom: 18px;
-  color: var(--ink-2);
-}
-
 @media (max-width: 700px) {
   .directions {
     grid-template-columns: minmax(0, 1fr);

@@ -513,7 +513,7 @@ function stairsUsedInPwdRoute(path) {
 
 function showPwdWarning(floorLabels) {
   const unique = [...new Set(floorLabels)];
-  $('pwd-dialog-text').textContent = `The floor going above (${unique.join(', ')}) does not have a ramp or an elevator in this area, only stairs. The route is still shown so you know where it leads.`;
+  $('pwd-dialog-text').textContent = `${unique.join(', ')} has no ramp or elevator here, only stairs. Your route is still shown.`;
   if (typeof pwdDialog.showModal === 'function') pwdDialog.showModal();
 }
 

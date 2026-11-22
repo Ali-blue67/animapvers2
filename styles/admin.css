@@ -14,58 +14,6 @@ body.is-admin section.admin-only:not([hidden]) {
   display: block !important;
 }
 
-.login-dialog {
-  width: min(400px, calc(100% - 32px));
-  margin: auto;
-  padding: 26px;
-  border: 0;
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
-}
-
-.login-dialog {
-  border-top: 4px solid var(--gold-500, #d4a62a);
-}
-
-.login-dialog::backdrop {
-  background: rgba(4, 36, 24, 0.55);
-  backdrop-filter: blur(3px);
-}
-
-.login-form .form-error {
-  margin: 0;
-  color: #b42318;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.login-form .form-error:empty {
-  display: none;
-}
-
-.login-form input:focus-visible {
-  outline: none;
-  border-color: var(--gold-500, #d4a62a);
-  box-shadow: 0 0 0 3px rgba(212, 166, 42, 0.3);
-}
-
-.login-form .login-actions {
-  margin-top: 6px;
-}
-
-.login-form {
-  display: grid;
-  gap: 10px;
-}
-
-.login-form h2 {
-  font-size: 1.375rem;
-}
-
-.login-lead {
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-
 .login-form label,
 .admin-card label {
   font-size: 0.8125rem;
@@ -215,41 +163,6 @@ body.is-admin section.admin-only:not([hidden]) {
 
 .editor-fields:disabled {
   opacity: 0.5;
-}
-
-.edit-warning {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.55);
-}
-
-.edit-warning[hidden] {
-  display: none !important;
-}
-
-.edit-warning-box {
-  max-width: 420px;
-  padding: 24px;
-  border-radius: 16px;
-  border-top: 6px solid #b45309;
-  background: #fff;
-  color: #1f2937;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-}
-
-.edit-warning-box h2 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-}
-
-.edit-warning-box p {
-  margin: 0 0 16px;
-  line-height: 1.5;
 }
 
 .editor-current {

@@ -11,14 +11,24 @@ const el = (tag, props = {}, ...kids) => {
 
 // ---------- Login dialog ----------
 let dialog;
+// The pop-up styles live in styles/dialogs.css; load them here too, so the sign-in box is never unstyled.
+function ensureDialogStyles() {
+  if (document.querySelector('link[href$="dialogs.css"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'styles/dialogs.css';
+  document.head.appendChild(link);
+}
+
 function buildDialog() {
+  ensureDialogStyles();
   const input = el('input', { type: 'password', id: 'admin-password', autocomplete: 'current-password', required: true, maxLength: 200 });
   const error = el('p', { className: 'form-error', role: 'alert' });
   const submit = el('button', { type: 'submit', className: 'btn btn-primary' }, 'Sign in');
   const cancel = el('button', { type: 'button', className: 'btn btn-ghost' }, 'Cancel');
   const form = el('form', { className: 'login-form', method: 'dialog' },
     el('h2', { id: 'login-title' }, 'Admin sign in'),
-    el('p', { className: 'login-lead' }, 'For maintenance only. Guests do not need to sign in.'),
+    el('p', { className: 'login-lead' }, 'Staff only. Guests do not need to sign in.'),
     el('label', { htmlFor: 'admin-password' }, 'Password'), input, error,
     el('div', { className: 'login-actions' }, cancel, submit));
   dialog = el('dialog', { className: 'login-dialog' }, form);

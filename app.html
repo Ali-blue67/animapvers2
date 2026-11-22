@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="styles/map-viewer.css" />
 <link rel="stylesheet" href="styles/navigation.css" />
 <link rel="stylesheet" href="styles/admin.css" />
+<link rel="stylesheet" href="styles/dialogs.css" />
 <link rel="stylesheet" href="styles/motion.css" />
 </head>
 <body class="app" data-view="2d">
@@ -90,7 +91,7 @@
 
       <!-- 2D NAVIGATION -->
       <section id="navigation-panel" class="view-panel" aria-label="2D navigation">
-        <p class="edit-hint admin-only" id="edit-hint" role="status" hidden>Edit mode is on. Click any room on the map, then change it in the editor card between the map and the legend.</p>
+        <p class="edit-hint admin-only" id="edit-hint" role="status" hidden>Edit mode is on. Tap a room to edit it.</p>
 
         <div class="card directions">
           <div class="search-field">
@@ -216,17 +217,17 @@
 
 <!-- Shown when someone tries to change the route before pressing Reset -->
 <dialog class="notice-dialog" id="lock-dialog" aria-labelledby="lock-dialog-title">
-  <h2 id="lock-dialog-title">Please press Reset first</h2>
-  <p>The last route is still on the screen. Press <strong>Reset</strong> to clear it, then you can pick new rooms.</p>
+  <h2 id="lock-dialog-title">Press Reset first</h2>
+  <p>Clear this route to plan a new one.</p>
   <button type="button" class="btn btn-primary" id="lock-dialog-ok">OK</button>
 </dialog>
 
 <!-- Shown when a PWD route has to use stairs -->
 <dialog class="notice-dialog" id="pwd-dialog" aria-labelledby="pwd-dialog-title">
   <div class="notice-icon"><svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></svg></div>
-  <h2 id="pwd-dialog-title">No ramp or elevator up there</h2>
+  <h2 id="pwd-dialog-title">Stairs only</h2>
   <p id="pwd-dialog-text"></p>
-  <button type="button" class="btn btn-primary" id="pwd-dialog-ok">OK, I understand</button>
+  <button type="button" class="btn btn-primary" id="pwd-dialog-ok">Got it</button>
 </dialog>
 
 <script src="scripts/loading.js"></script>
@@ -245,8 +246,8 @@
 
   <div class="edit-warning" id="edit-warning" role="alertdialog" aria-modal="true" aria-labelledby="edit-warning-title" hidden>
     <div class="edit-warning-box">
-      <h2 id="edit-warning-title">You are in edit mode</h2>
-      <p>Changes you save here are shown to <strong>every visitor</strong>. Click a room on the map to rename it or mark it unavailable, then press <strong>Done editing</strong> when you are finished.</p>
+      <h2 id="edit-warning-title">Edit mode is on</h2>
+      <p>Changes show for <strong>every visitor</strong>. Tap a room to edit it, then press <strong>Done editing</strong>.</p>
       <button type="button" class="btn btn-primary" id="edit-warning-ok">Got it</button>
     </div>
   </div>

@@ -1,0 +1,150 @@
+/* ======== Pop-ups: sign in, "press Reset", no-ramp warning, edit-mode warning ========
+   One shared look. Every value has a fallback, so the pop-ups look right even if another stylesheet is missing. */
+
+.login-dialog,
+.notice-dialog {
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 32px));
+  margin: auto;
+  padding: 26px 24px 22px;
+  border: 0;
+  border-top: 4px solid var(--gold-500, #0b5d3b);
+  border-radius: 20px;
+  background: #fff;
+  color: #1c2a23;
+  box-shadow: 0 24px 60px rgba(4, 36, 24, 0.35);
+  font-family: var(--font-body, 'Work Sans Variable', 'Segoe UI', system-ui, sans-serif);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.login-dialog::backdrop,
+.notice-dialog::backdrop {
+  background: rgba(4, 36, 24, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+/* titles */
+.login-dialog h2,
+.notice-dialog h2,
+.edit-warning-box h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display, 'Outfit Variable', 'Segoe UI', system-ui, sans-serif);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: #0b3d28;
+}
+
+/* one short line of text */
+.login-dialog p,
+.notice-dialog p,
+.edit-warning-box p {
+  margin: 0 0 18px;
+  color: #4a5a52;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.notice-dialog,
+.edit-warning-box {
+  text-align: center;
+}
+
+.notice-dialog .btn,
+.edit-warning-box .btn {
+  min-width: 140px;
+}
+
+.notice-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #fbf1cf;
+  color: #9a6b00;
+}
+
+/* ---- sign in ---- */
+.login-form {
+  display: grid;
+  gap: 8px;
+}
+
+.login-form .login-lead {
+  margin: 0 0 4px;
+}
+
+.login-form label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #33423b;
+}
+
+.login-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid #b9cfc4;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.login-form input:focus-visible {
+  outline: none;
+  border-color: var(--gold-500, #d4a62a);
+  box-shadow: 0 0 0 3px rgba(212, 166, 42, 0.3);
+}
+
+.login-form .form-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-form .form-error:empty {
+  display: none;
+}
+
+.login-form .login-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---- edit-mode warning (admin) ---- */
+.edit-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 36, 24, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.edit-warning[hidden] {
+  display: none !important;
+}
+
+.edit-warning-box {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  padding: 26px 24px 22px;
+  border-top: 4px solid var(--gold-500, #d4a62a);
+  border-radius: 20px;
+  background: #fff;
+  color: #1c2a23;
+  box-shadow: 0 24px 60px rgba(4, 36, 24, 0.35);
+  font-family: var(--font-body, 'Work Sans Variable', 'Segoe UI', system-ui, sans-serif);
+}
