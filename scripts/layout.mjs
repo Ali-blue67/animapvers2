@@ -36,6 +36,21 @@ for (const floor of Object.values(floors)) {
     const gap = Math.hypot(r.doorX - hall.x, r.doorY - hall.y);
     if (gap > hw + 2) report(`[${floor.id}] STUB ${r.name}: door is ${gap.toFixed(1)} from the path centre (flush = ${hw})`);
   });
+  // round markers: touch their walkway (no connecting line) and never sit on a room or each other
+  [...floor.rooms.filter((r) => r.icon), ...floor.connectors].forEach((ic) => {
+    if (ic.noStub) return;
+    const gap = Math.hypot(ic.x - ic.hallX, ic.y - ic.hallY);
+    if (gap > hw + 16 + 2) report(`[${floor.id}] ICON LINE ${ic.name} (${ic.id}): ${gap.toFixed(1)} from the path centre (touching = ${hw + 16})`);
+  });
+  for (let i = 0; i < icons.length; i++) for (let j = i + 1; j < icons.length; j++) {
+    const a = icons[i], b = icons[j];
+    const ox = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), oy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+    if (ox > 2 && oy > 2) report(`[${floor.id}] ICON OVERLAP ${a.name} x ${b.name}`);
+  }
+  for (const ic of icons) for (const r of rooms) {
+    const ox = Math.min(ic.x2, r.x2) - Math.max(ic.x1, r.x1), oy = Math.min(ic.y2, r.y2) - Math.max(ic.y1, r.y1);
+    if (ox > 2 && oy > 2 && !/cafeteria|chapel|learning resource/i.test(r.name)) report(`[${floor.id}] ICON ON ROOM ${ic.name} on ${r.name}`);
+  }
   // icons on rooms
   for (const ic of icons) for (const r of rooms) {
     const ox = Math.min(ic.x2, r.x2) - Math.max(ic.x1, r.x1), oy = Math.min(ic.y2, r.y2) - Math.max(ic.y1, r.y1);

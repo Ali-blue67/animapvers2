@@ -38,6 +38,7 @@ const F = (id, x, y, where, extra = {}) => C('F', id, x, y, `Female Bathroom (${
 const ICON_OF = { S: 'stairs', E: 'elevator', M: 'man', F: 'woman', RAMP: 'wheelchair', GATE: 'door-enter' };
 const ROOM_LIKE = new Set(['M', 'F', 'GATE']); // circles that are real, searchable destinations
 
+const ICON_R = 16; // radius of the round markers (matches the renderer)
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 function project(p, s) {
@@ -129,7 +130,16 @@ function buildFloor(spec) {
       return { it, x: cx, y: cy, width: x2 - x1, height: y2 - y1, door, node, hall };
     }
     const c = P(it.x, it.y);
-    return { it, x: c[0], y: c[1], node: c, hall: it.linkTo ? null : nearest(it.hallAt ? P(it.hallAt[0], it.hallAt[1]) : c, segs) };
+    let hall = it.linkTo ? null : nearest(it.hallAt ? P(it.hallAt[0], it.hallAt[1]) : c, segs);
+    // Stairs, elevators and restrooms sit right against their walkway: the edge of the circle touches the edge of the path (no connecting line).
+    if (hall && !it.noStub && !it.noSnap && !it.hallAt && !it.linkTo && !hall.seg.curve && hall.d < 90 && !onAxis(hall.seg, hall.pt)) {
+      const seg = hall.seg;
+      const want = hwMap + ICON_R;
+      if (Math.abs(seg.a[1] - seg.b[1]) < 0.01) c[1] = hall.pt[1] + (c[1] >= hall.pt[1] ? want : -want);
+      else if (Math.abs(seg.a[0] - seg.b[0]) < 0.01) c[0] = hall.pt[0] + (c[0] >= hall.pt[0] ? want : -want);
+      hall = nearest(c, segs);
+    }
+    return { it, x: c[0], y: c[1], node: c, hall };
   });
 
   // Every point that has to exist on a corridor segment.
@@ -381,7 +391,7 @@ const upperGround = buildFloor({
     cr('cth104', 'CTH 104', '', 596, 674, 569, 626, { door: 'left' }),
     cr('cth105', 'CTH 105', '', 596, 674, 628, 685, { door: 'left' }),
     ci1('S', 'cth-stairs-1', 384, 314, 'Stairs'), ci1('F', 'cth-femalebath-1', 384, 340, 'Female Bathroom (Candido Tirona Hall, left)'),
-    ci1('F', 'cth-femalebath-2', 580, 397, 'Female Bathroom (Candido Tirona Hall, right)'), ci1('M', 'cth-malebath', 580, 418, 'Male Bathroom (Candido Tirona Hall)'),
+    ci1('F', 'cth-femalebath-2', 556, 410, 'Female Bathroom (Candido Tirona Hall, right)'), ci1('M', 'cth-malebath', 584, 410, 'Male Bathroom (Candido Tirona Hall)'),
     ci1('S', 'cth-stairs-2', 522, 418, 'Stairs'), ci1('S', 'cth-stairs-3', 518, 650, 'Stairs'), ci1('S', 'cth-stairs-4', 383, 618, 'Stairs'),
   ],
   decor: [
