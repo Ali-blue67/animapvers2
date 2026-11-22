@@ -950,3 +950,12 @@ html.map-fs body {
 .leg-steps li.done .floor-target {
   color: inherit;
 }
+
+/* Floors that are not part of the active route: dimmed and unclickable until Reset */
+.segmented button.floor-locked,
+.segmented button.floor-locked:hover {
+  opacity: 0.38;
+  cursor: not-allowed;
+  background: transparent;
+  box-shadow: none;
+}

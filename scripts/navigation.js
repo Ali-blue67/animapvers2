@@ -2,7 +2,7 @@ import { floorLevels, buildCampusGraph, getAllRooms, getFloorsById, GROUND_ZONES
 import { createIcon } from './icons.js';
 import { renderFloor, computeFloorBounds, setEndArrow } from './floor-renderer.js';
 import { enablePanZoom } from './pan-zoom.js';
-import { findShortestPath, runDijkstra, reconstructPath, splitPathIntoLegs } from './pathfinding.js';
+import { findShortestPath, runDijkstra, reconstructPath, splitPathIntoLegs, limitToFloorRange } from './pathfinding.js';
 import { initRoomEditor } from './admin.js';
 import { state } from './api.js';
 
@@ -56,7 +56,9 @@ function edgeWeight(edge) {
 }
 
 function shortestPath(startId, endId) {
-  return findShortestPath(graph, startId, endId, edgeWeight);
+  const floorOrder = floorLevels.map((l) => l.id);
+  // Stay on the floors between the two rooms; only if that finds nothing (e.g. the LRC basement is reached from the floor above) use every floor.
+  return findShortestPath(limitToFloorRange(graph, floorOrder, startId, endId), startId, endId, edgeWeight) || findShortestPath(graph, startId, endId, edgeWeight);
 }
 
 // Whichever room matching `predicate` is closest on foot to startId.
@@ -84,12 +86,56 @@ floorLevels.forEach((level) => {
   button.textContent = level.label;
   button.dataset.floorId = level.id;
   button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => {
-    if (!routeLocked) clearActiveRoute();
-    setActiveFloor(level.id);
-  });
+  button.addEventListener('click', () => showFloor(level.id));
   floorSwitcherEl.appendChild(button);
 });
+
+// While a route is on screen only the floors it passes through can be opened, so nobody wanders off
+// to a floor that is not part of the trip and loses the red line. Pressing Reset frees every floor again.
+function routeFloorIds() {
+  return currentLegs ? new Set(currentLegs.map((leg) => leg.floorId)) : null;
+}
+
+function floorAllowed(floorId) {
+  const allowed = routeFloorIds();
+  return !allowed || allowed.has(floorId);
+}
+
+// The next floor up (+1) or down (-1) that the trip may visit, or null.
+function neighbourFloor(direction) {
+  for (let i = floorIndex(activeFloorId) + direction; i >= 0 && i < floorLevels.length; i += direction) {
+    if (floorAllowed(floorLevels[i].id)) return floorLevels[i];
+  }
+  return null;
+}
+
+function syncFloorLock() {
+  const allowed = routeFloorIds();
+  floorSwitcherEl.classList.toggle('is-route-locked', !!allowed);
+  floorSwitcherEl.querySelectorAll('button').forEach((btn) => {
+    const blocked = !!allowed && !allowed.has(btn.dataset.floorId);
+    btn.disabled = blocked;
+    btn.classList.toggle('floor-locked', blocked);
+    if (blocked) btn.title = 'This floor is not part of your route. Press Reset to look at it.';
+    else btn.removeAttribute('title');
+  });
+  const up = neighbourFloor(1);
+  const down = neighbourFloor(-1);
+  floorUpBtn.disabled = !up;
+  floorDownBtn.disabled = !down;
+  const fsUp = $('fs-floor-up');
+  const fsDown = $('fs-floor-down');
+  if (fsUp) fsUp.disabled = !up;
+  if (fsDown) fsDown.disabled = !down;
+}
+
+// Opens a floor. During a route it jumps to the step on that floor (the red line stays), otherwise it just shows the floor.
+function showFloor(floorId) {
+  if (!currentLegs) { setActiveFloor(floorId); return; }
+  if (!floorAllowed(floorId)) return;
+  if (currentLegs[activeLegIndex].floorId === floorId) { setActiveFloor(floorId); drawRoute(currentLegs[activeLegIndex].nodeIds); return; }
+  goToLeg(currentLegs.findIndex((leg) => leg.floorId === floorId));
+}
 
 function setActiveFloor(floorId) {
   activeFloorId = floorId;
@@ -119,9 +165,7 @@ function setActiveFloor(floorId) {
     btn.setAttribute('aria-pressed', String(btn.dataset.floorId === floorId));
   });
 
-  const idx = floorIndex(floorId);
-  floorUpBtn.disabled = !(idx >= 0 && idx < floorLevels.length - 1);
-  floorDownBtn.disabled = !(idx > 0);
+  syncFloorLock();
   window.dispatchEvent(new CustomEvent('animap:floor-drawn'));
 }
 
@@ -148,14 +192,14 @@ function clearActiveRoute() {
   legBanner.replaceChildren();
   replayFloorsEl.classList.remove('visible');
   floorSwitcherEl.querySelectorAll('.target-floor').forEach((b) => b.classList.remove('target-floor'));
+  syncFloorLock();
   showMessage('', false);
 }
 
 function stepFloor(direction) {
-  const next = floorLevels[floorIndex(activeFloorId) + direction];
+  const next = neighbourFloor(direction);
   if (!next) return;
-  if (!routeLocked) clearActiveRoute();
-  setActiveFloor(next.id);
+  showFloor(next.id);
 }
 
 floorUpBtn.addEventListener('click', () => stepFloor(1));
@@ -805,10 +849,8 @@ function refreshMapSize() {
 }
 
 function syncFsFloorBar() {
-  const idx = floorIndex(activeFloorId);
-  $('fs-floor-label').textContent = floorLevels[idx].label;
-  $('fs-floor-down').disabled = idx <= 0;
-  $('fs-floor-up').disabled = idx >= floorLevels.length - 1;
+  $('fs-floor-label').textContent = floorLevels[floorIndex(activeFloorId)].label;
+  syncFloorLock();
 }
 
 function setMapFullscreen(on) {

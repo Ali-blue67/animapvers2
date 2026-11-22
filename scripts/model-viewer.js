@@ -180,7 +180,7 @@ floorLevels.forEach((level) => {
 resetBtn.addEventListener('click', () => { if (currentModel) frameCameraToObject(currentModel); });
 rotateBtn.addEventListener('click', () => {
   controls.autoRotate = !controls.autoRotate;
-  controls.autoRotateSpeed = 1.2;
+  controls.autoRotateSpeed = 0.45; // a slow, calm turn
   rotateBtn.setAttribute('aria-pressed', String(controls.autoRotate));
 });
 

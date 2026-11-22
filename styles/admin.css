@@ -313,24 +313,18 @@ body.is-admin section.admin-only:not([hidden]) {
 }
 
 
-/* ======== Admin mode: the whole site changes colour so it is obvious ======== */
+/* ======== Admin mode: the same greens as the guest site, with gold highlights ======== */
 body.is-admin {
-  --green-950: #042f2e;
-  --green-900: #115e59;
-  --green-800: #0f766e;
-  --green-700: #0d9488;
-  --green-600: #14b8a6;
-  --green-200: #99f6e4;
-  --green-100: #ccfbf1;
-  --green-50: #f0fdfa;
-  --bg: #ffffff;
-  --line: #cfeae3;
-  --line-strong: #a7d6cb;
-  background: #fff;
+  --gold-600: #b8860b;
+  --gold-500: #d4a62a;
+  --gold-400: #e6bf4d;
+  --gold-200: #f6e3a4;
+  --gold-100: #fbf1cf;
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--gold-500);
 }
 
 body.is-admin .site-header {
-  box-shadow: inset 0 -4px 0 #f59e0b;
+  box-shadow: inset 0 -4px 0 var(--gold-500);
 }
 
 .admin-badge {
@@ -339,13 +333,28 @@ body.is-admin .site-header {
   gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #f59e0b;
-  color: #3b2300;
+  background: linear-gradient(180deg, var(--gold-400, #e6bf4d), var(--gold-500, #d4a62a));
+  color: #3a2a00;
+  box-shadow: 0 0 0 1px rgba(184, 134, 11, 0.45);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* gold touches: cards, the selected floor, the edit switch */
+body.is-admin .admin-card {
+  border-top: 3px solid var(--gold-500);
+}
+body.is-admin .segmented button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--gold-400);
+}
+body.is-admin .map-svg.editing .room:not(.connector) .room-rect {
+  stroke: var(--gold-500);
+}
+body.is-admin .admin-card .btn-primary {
+  box-shadow: 0 0 0 2px var(--gold-200);
 }
 
 @media (max-width: 480px) {

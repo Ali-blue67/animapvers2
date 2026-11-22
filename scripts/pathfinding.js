@@ -78,3 +78,21 @@ export function splitPathIntoLegs(path, nodeFloorMap) {
   legs.push({ floorId: currentFloor, nodeIds: currentNodes });
   return legs;
 }
+// A copy of the graph that only keeps the floors from the start's floor to the destination's floor.
+// A walk between two rooms on the same floor then never goes up the stairs and back down just to skip a blocked hallway.
+export function limitToFloorRange(graph, floorOrder, startId, endId) {
+  const a = floorOrder.indexOf(graph.nodeFloor[startId]);
+  const b = floorOrder.indexOf(graph.nodeFloor[endId]);
+  if (a < 0 || b < 0) return graph;
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  const inside = (id) => {
+    const i = floorOrder.indexOf(graph.nodeFloor[id]);
+    return i >= lo && i <= hi;
+  };
+  const edges = {};
+  Object.keys(graph.edges).forEach((id) => {
+    if (inside(id)) edges[id] = graph.edges[id].filter((e) => inside(e.to));
+  });
+  return { ...graph, edges };
+}

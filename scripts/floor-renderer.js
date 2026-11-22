@@ -123,7 +123,8 @@ function renderIconMarker(root, item) {
     root.appendChild(svgEl('line', { x1: item.x, y1: item.y, x2: item.hallX, y2: item.hallY, class: 'room-stub' }));
   }
 
-  const kind = item.kind === 'room' ? 'room connector' : 'connector';
+  const gender = item.iconName === 'man' ? ' icon-man' : item.iconName === 'woman' ? ' icon-woman' : '';
+  const kind = (item.kind === 'room' ? 'room connector' : 'connector') + gender;
   const group = svgEl('g', { class: `${kind}${item.unavailable ? ' unavailable' : ''}`, 'data-room-id': item.id });
   const title = svgEl('title');
   title.textContent = item.unavailable ? `${item.name} (unavailable)` : item.name;
@@ -141,7 +142,7 @@ function renderRoom(root, r) {
   const w = r.width;
   const h = r.height;
   const gap = Math.hypot(r.doorX - r.hallX0, r.doorY - r.hallY0);
-  if (gap > (r.hallHalf || 12) + 2) {
+  if (!r.noStub && gap > (r.hallHalf || 12) + 2) {
     root.appendChild(svgEl('line', { x1: r.hallX0, y1: r.hallY0, x2: r.doorX, y2: r.doorY, class: 'room-stub' }));
   }
 
@@ -157,8 +158,8 @@ function renderRoom(root, r) {
   // Title (bigger) + description (smaller, usually the room number), always inside the box.
   const fit = fitText(r.name, r.code, w, h);
   const away = Math.sign(r.y - r.hallY0) || 0;
-  let top = r.y - fit.total / 2 + away * Math.min(h * 0.08, 8);
-  top = Math.max(r.y - h / 2 + 5, Math.min(top, r.y + h / 2 - 5 - fit.total));
+  // The writing is centred in the box, both across and up/down.
+  const top = r.y - fit.total / 2;
 
   const nameText = svgEl('text', { x: r.x, y: top + fit.lineHeight / 2, class: 'room-name', style: `font-size:${fit.size}px` });
   fit.lines.forEach((line, i) => {

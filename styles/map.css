@@ -138,6 +138,14 @@
   pointer-events: none;
 }
 
+/* Restroom markers: soft blue for men, soft pink for women (both sit well beside the green) */
+.connector.icon-man .connector-marker { fill: #e6f0fb; stroke: #3b82c4; }
+.connector.icon-man .connector-icon { stroke: #2563a8; }
+.connector.icon-woman .connector-marker { fill: #fdebf3; stroke: #d9709b; }
+.connector.icon-woman .connector-icon { stroke: #be3f78; }
+.room.highlight.icon-man .connector-marker,
+.room.highlight.icon-woman .connector-marker { stroke: var(--route); }
+
 /* Display-only landmark (fountain) */
 .decor-marker {
   fill: #e6f3fb;
