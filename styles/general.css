@@ -349,6 +349,6 @@ a {
 .nowrap {
   white-space: nowrap;
 }
-/* App name: BEDWay with a small DLSU-D tag */
+/* App name: DLSU-D Pathfinder */
 .brand-name { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .brand-sub { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.75; }
