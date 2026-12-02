@@ -1,11 +1,12 @@
 // Admin sign-in (shared by the welcome page and the app) and the room editor.
-import { state, bootstrap, login, logout, saveRoom, resetRoom, addLegend, removeLegend, changeAdminPassword, changeKioskPassword } from './api.js';
+import { state, bootstrap, login, logout, saveRoom, resetRoom, addLegend, removeLegend, changeAdminPassword, changeKioskPassword, saveRouteSpeed } from './api.js';
 import { isKiosk, kioskAvailable, startKiosk, stopKiosk } from './kiosk.js';
 import { getLegends, legendOf, legendFill } from './campus-data.js';
 import { createIcon } from './icons.js';
 
 const el = (tag, props = {}, ...kids) => {
-  const node = Object.assign(document.createElement(tag), props);
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => (k.startsWith('aria-') ? node.setAttribute(k, v) : (node[k] = v)));
   kids.forEach((k) => node.append(k));
   return node;
 };
@@ -103,6 +104,50 @@ function passwordMenu({ title, help, save }) {
   return el('div', { className: 'menu-panel', hidden: true }, form);
 }
 
+// Cute speed slider: a line with a circle. The middle is the original speed; left is slower, right is faster.
+const speedToPos = (s) => (s <= 1 ? (s - 1) / 0.75 : (s - 1) / 2); // -1..1
+const posToSpeed = (p) => Math.round((p <= 0 ? 1 + p * 0.75 : 1 + p * 2) * 100) / 100;
+const speedLabel = (s) => (Math.abs(s - 1) < 0.03 ? 'Normal speed' : `${s < 1 ? 'Slower' : 'Faster'} \u00b7 ${s.toFixed(2).replace(/0$/, '')}\u00d7`);
+
+function speedMenu() {
+  const range = el('input', { type: 'range', id: 'speed-range', min: '-100', max: '100', step: '1', value: String(Math.round(speedToPos(state.routeSpeed) * 100)) });
+  range.setAttribute('aria-label', 'Red line animation speed');
+  const label = el('output', { className: 'speed-label', htmlFor: 'speed-range' });
+  const msg = el('p', { className: 'form-note', role: 'status' });
+  const dot = el('span', { className: 'speed-dot' });
+  const lane = el('div', { className: 'speed-lane', 'aria-hidden': 'true' }, dot);
+  const reset = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, 'Back to normal');
+  const turtle = el('span', { className: 'speed-end', 'aria-hidden': 'true' }, '\u{1F422}');
+  const hare = el('span', { className: 'speed-end', 'aria-hidden': 'true' }, '\u{1F407}');
+  const current = () => posToSpeed(Number(range.value) / 100);
+  const paint = () => {
+    const s = current();
+    label.textContent = speedLabel(s);
+    range.style.setProperty('--pos', `${(Number(range.value) + 100) / 2}%`);
+    dot.style.animationDuration = `${(2.4 / s).toFixed(2)}s`;
+  };
+  let timer = 0;
+  const persist = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      msg.dataset.state = '';
+      msg.textContent = 'Saving\u2026';
+      try { await saveRouteSpeed(current()); msg.dataset.state = 'ok'; msg.textContent = 'Saved. New routes use this speed.'; }
+      catch (err) { msg.dataset.state = 'error'; msg.textContent = err.message; }
+    }, 350);
+  };
+  range.addEventListener('input', () => { paint(); persist(); });
+  reset.addEventListener('click', () => { range.value = '0'; paint(); persist(); });
+  paint();
+  const form = el('div', { className: 'menu-form speed-form' },
+    el('h3', {}, 'Red line speed'),
+    el('p', { className: 'menu-help' }, 'Drag the circle. The middle is the speed visitors see now.'),
+    label, lane,
+    el('div', { className: 'speed-row' }, turtle, range, hare),
+    msg, reset);
+  return el('div', { className: 'menu-panel', hidden: true }, form);
+}
+
 const openMenus = new Set();
 function closeMenus(except) {
   openMenus.forEach((m) => { if (m !== except) m.close(); });
@@ -128,15 +173,24 @@ function renderHeader(slot) {
   if (state.admin) {
     // Full screen (admin): a drop-down to change the password the entrance TV uses
     if (onAppPage()) {
-      const fsTrigger = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn' }, createIcon('maximize', { size: 18 }), 'Full screen', createIcon('chevron-down', { size: 14 }));
+      const fsTrigger = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn' }, createIcon('maximize', { size: 18 }), el('span', { className: 'hb-label' }, 'Full screen'), createIcon('chevron-down', { size: 14 }));
       const fsPanel = passwordMenu({ title: 'Full-screen password', help: 'The password visitors\u2019 TV needs to start and leave full screen.', save: changeKioskPassword });
       const fsWrap = el('div', { className: 'header-menu' }, fsTrigger, fsPanel);
       const m = withMenu(fsWrap, fsTrigger, fsPanel);
       fsTrigger.addEventListener('click', m.toggle);
       slot.append(fsWrap);
     }
+    // Red line speed: a small drop-down with a draggable circle
+    if (onAppPage()) {
+      const spTrigger = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', 'aria-label': 'Red line speed' }, createIcon('route', { size: 18 }), el('span', { className: 'hb-label' }, 'Line speed'), createIcon('chevron-down', { size: 14 }));
+      const spPanel = speedMenu();
+      const spWrap = el('div', { className: 'header-menu' }, spTrigger, spPanel);
+      const ms = withMenu(spWrap, spTrigger, spPanel);
+      spTrigger.addEventListener('click', ms.toggle);
+      slot.append(spWrap);
+    }
     // Sign out + a drop-down to change the admin password
-    const out = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-main' }, createIcon('logout', { size: 18 }), 'Sign out');
+    const out = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-main' }, createIcon('logout', { size: 18 }), el('span', { className: 'hb-label' }, 'Sign out'));
     out.addEventListener('click', async () => { await logout(); location.reload(); });
     const caret = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-caret', 'aria-label': 'Account options' }, createIcon('chevron-down', { size: 14 }));
     const pwPanel = passwordMenu({ title: 'Admin password', help: 'Change the password used to sign in to admin mode.', save: changeAdminPassword });
@@ -146,11 +200,11 @@ function renderHeader(slot) {
     slot.append(el('span', { className: 'admin-badge' }, createIcon('lock', { size: 14 }), 'Admin mode'), outWrap);
   } else {
     if (onAppPage() && kioskAvailable()) {
-      const fs = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'kiosk-btn' }, createIcon('maximize', { size: 18 }), isKiosk() ? 'Leave full screen' : 'Full screen');
+      const fs = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'kiosk-btn' }, createIcon('maximize', { size: 18 }), el('span', { className: 'hb-label' }, isKiosk() ? 'Leave full screen' : 'Full screen'));
       fs.addEventListener('click', () => (isKiosk() ? stopKiosk() : startKiosk()));
       slot.append(fs);
     }
-    const btn = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'admin-login-btn' }, createIcon('user', { size: 18 }), 'Admin login');
+    const btn = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'admin-login-btn' }, createIcon('user', { size: 18 }), el('span', { className: 'hb-label' }, 'Admin login'));
     btn.addEventListener('click', openLogin);
     slot.append(btn);
   }

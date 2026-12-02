@@ -366,7 +366,6 @@ const upperGround = buildFloor({
     R('swc', 'SWC Office', '', 516, 579, 607, 650, { door: 'right' }),
     R('conference-room', 'Conference Room', '', 516, 579, 652, 695, { door: 'right' }),
     // Chapel and cafeteria (1st floor)
-    F('chapel-femalebath', 395, 452, 'HS Chapel'),
     R('hs-chapel', 'HS Chapel', '', 253, 352, 416, 502, { door: 'right', doorAt: [352, 480] }),
     R('hs-cafeteria', 'HS Cafeteria', '', 259, 475, 564, 695, { doorAt: [467, 564], door: 'top' }),
     // everything inside the cafeteria is reached by the green line (the right-hand stub), never by the ramp path

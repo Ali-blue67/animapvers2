@@ -318,3 +318,14 @@ body[data-view='3d'] #edit-hint {
     gap: 8px;
   }
 }
+
+/* Phones: header buttons shrink to icon-only and the name may truncate, so nothing overlaps */
+.site-header .brand-mark { flex-shrink: 0; }
+.site-header .brand-name { overflow: hidden; text-overflow: ellipsis; }
+.header-actions { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .header-actions { gap: 6px; }
+  .header-actions .hb-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-actions .header-btn { padding-inline: 10px; min-width: 40px; justify-content: center; }
+  .site-header { gap: 8px; padding-inline: 12px; }
+}

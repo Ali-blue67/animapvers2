@@ -118,6 +118,25 @@ const cleanName = (s) => String(s).replace(/[\u0000-\u001f\u007f<>]/g, '').trim(
 const cleanDesc = (s) => String(s).replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40);
 
 // ---------- handlers ----------
+// Red-line speed: 1 = the original speed, 0.25 = four times slower, 3 = three times faster.
+const SPEED_MIN = 0.25;
+const SPEED_MAX = 3;
+async function readRouteSpeed(env) {
+  try {
+    const n = Number(await getSetting(env, 'route_speed'));
+    return Number.isFinite(n) && n >= SPEED_MIN && n <= SPEED_MAX ? n : 1;
+  } catch { return 1; }
+}
+async function saveRouteSpeed(request, env) {
+  const body = await readBody(request);
+  const n = Number(body && body.speed);
+  if (!Number.isFinite(n) || n < SPEED_MIN || n > SPEED_MAX) return json({ error: 'Speed must be between 0.25 and 3.' }, 400);
+  const speed = Math.round(n * 100) / 100;
+  await setSetting(env, 'route_speed', String(speed));
+  await audit(env, request, 'route_speed_changed');
+  return json({ ok: true, speed });
+}
+
 async function getConfig(env) {
   const [rooms, models, legendRows] = await Promise.all([
     env.DB.prepare('SELECT room_id, name, description, unavailable, legend FROM room_overrides').all(),
@@ -128,7 +147,8 @@ async function getConfig(env) {
   rooms.results.forEach((r) => (overrides[r.room_id] = { name: r.name || undefined, description: r.description === null ? undefined : r.description, unavailable: !!r.unavailable, legend: r.legend || undefined }));
   const modelMap = {};
   models.results.forEach((m) => (modelMap[m.level_id] = { version: m.version, size: m.size }));
-  return json({ overrides, models: modelMap, legends: legendRows.results.map((l) => ({ id: l.id, label: l.label, color: l.color })) }, 200, { 'Cache-Control': 'public, max-age=15' });
+  const routeSpeed = await readRouteSpeed(env);
+  return json({ overrides, routeSpeed, models: modelMap, legends: legendRows.results.map((l) => ({ id: l.id, label: l.label, color: l.color })) }, 200, { 'Cache-Control': 'public, max-age=15' });
 }
 
 // Per-IP wrong-password counter (5 tries / 15 min), one bucket per kind of password check.
@@ -295,6 +315,7 @@ async function route(request, env, url) {
 
   if (!(await readSession(request, env))) return json({ error: 'Sign in required' }, 401);
 
+  if (p === '/api/settings/route-speed' && method === 'PUT') return saveRouteSpeed(request, env);
   if (p === '/api/settings/kiosk-password' && method === 'PUT') return changePassword(request, env, 'kiosk');
   if (p === '/api/settings/admin-password' && method === 'PUT') return changePassword(request, env, 'admin');
 

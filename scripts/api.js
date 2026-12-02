@@ -10,6 +10,7 @@ export const state = {
   online: false,
   legends: [], // [{ id, label, color }] added by the admin
   overrides: {}, // { roomId: { name?, description?, unavailable? } }
+  routeSpeed: 1, // red-line animation speed: 1 = original, <1 slower, >1 faster
   models: {}, // { levelId: { version, size } } for admin-uploaded models
 };
 
@@ -41,6 +42,7 @@ export async function loadConfig() {
     state.overrides = cfg.overrides || {};
     state.legends = cfg.legends || [];
     state.models = cfg.models || {};
+    state.routeSpeed = Number(cfg.routeSpeed) > 0 ? Number(cfg.routeSpeed) : 1;
     state.online = true;
   } catch {
     state.online = false;
@@ -77,6 +79,11 @@ export async function logout() {
 // Full-screen (kiosk) password: checked by the Worker, never stored in the page.
 export async function verifyKioskPassword(password) {
   await request('/kiosk/verify', { method: 'POST', body: { password } });
+}
+
+export async function saveRouteSpeed(speed) {
+  const res = await request('/settings/route-speed', { method: 'PUT', body: { speed } });
+  state.routeSpeed = res.speed; // no re-render: the admin panel stays open while sliding
 }
 
 export async function changeKioskPassword(current, next, confirm) {

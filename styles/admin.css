@@ -377,3 +377,41 @@ body.is-admin .admin-card .btn-primary {
   font: inherit;
 }
 .kiosk-lock-form .form-error { margin: 0; min-height: 1.1em; color: #b42318; font-size: 0.875rem; }
+
+/* ======== Red line speed: a line with a draggable circle ======== */
+.speed-form output.speed-label { font-family: var(--font-display); font-weight: 600; font-size: 1.0625rem; color: #0b3d28; text-align: center; }
+.speed-lane { position: relative; height: 14px; margin: 6px 6px 2px; border-radius: 99px; background: #eef5f0; overflow: hidden; }
+.speed-dot { position: absolute; top: 4px; left: 0; width: 22px; height: 6px; border-radius: 99px; background: #d92d20; animation: speed-run 2.4s linear infinite; }
+@keyframes speed-run { from { transform: translateX(-24px); } to { transform: translateX(280px); } }
+.speed-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.speed-end { font-size: 1.25rem; line-height: 1; }
+.speed-form input[type='range'] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; box-shadow: none;
+}
+.speed-form input[type='range']:focus { box-shadow: none; }
+.speed-form input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, #d4a62a var(--pos, 50%), #cfe0d6 var(--pos, 50%)); }
+.speed-form input[type='range']::-moz-range-track { height: 6px; border-radius: 99px; background: #cfe0d6; }
+.speed-form input[type='range']::-moz-range-progress { height: 6px; border-radius: 99px; background: #d4a62a; }
+.speed-form input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
+  background: #fff; border: 4px solid #0b5d3b; box-shadow: 0 2px 8px rgba(4, 36, 24, 0.3); transition: transform 0.15s;
+}
+.speed-form input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid #0b5d3b; box-shadow: 0 2px 8px rgba(4, 36, 24, 0.3); }
+.speed-form input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
+.speed-form input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(212, 166, 42, 0.5); }
+@media (prefers-reduced-motion: reduce) { .speed-dot { animation: none; left: 40%; } }
+
+/* Phones: drop-down panels span the screen under the header instead of hanging off a button */
+@media (max-width: 600px) {
+  .menu-panel {
+    position: fixed;
+    top: calc(var(--header-h, 60px) + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100dvh - var(--header-h, 60px) - 24px);
+    overflow-y: auto;
+  }
+  .speed-dot { animation-name: speed-run-sm; }
+}
+@keyframes speed-run-sm { from { transform: translateX(-24px); } to { transform: translateX(min(360px, 90vw)); } }

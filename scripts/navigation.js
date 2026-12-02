@@ -35,7 +35,7 @@ let toRoom = null;
 let currentLegs = null;
 let activeLegIndex = 0;
 let legCollapsed = false; // the steps card can be folded up to give the map more room
-let routeLocked = false; // the last step has been shown: the next person has to press Reset first
+let routeLocked = false; // the last step has been shown: the last step has been shown
 const HOME_FLOOR = 'ground'; // Upper Ground is where everyone starts
 let activeFloorId = HOME_FLOOR;
 let panZoom = null; // controller for the floor currently showing pan/zoom
@@ -116,7 +116,7 @@ function syncFloorLock() {
     const blocked = !!allowed && !allowed.has(btn.dataset.floorId);
     btn.disabled = blocked;
     btn.classList.toggle('floor-locked', blocked);
-    if (blocked) btn.title = 'This floor is not part of your route. Press Reset to look at it.';
+    if (blocked) btn.title = 'This floor is not part of your route. Press Navigate again to look at it.';
     else btn.removeAttribute('title');
   });
   const up = neighbourFloor(1);
@@ -439,8 +439,36 @@ function drawRoute(nodeIds) {
   const arrow = endArrowFor(activeLegIndex);
   let angle = 0;
   if (arrow === 'arrow-narrow-right' && nodeIds.length > 1) {
-    const before = graph.nodes[nodeIds[nodeIds.length - 2]];
-    angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI;
+    // Look back ~45 units along the line so tiny end jogs don't skew the heading.
+    let from = graph.nodes[nodeIds[nodeIds.length - 2]];
+    let acc = 0;
+    let prev = end;
+    for (let k = nodeIds.length - 2; k >= 0; k--) {
+      const n = graph.nodes[nodeIds[k]];
+      acc += Math.hypot(prev.x - n.x, prev.y - n.y);
+      prev = n;
+      from = n;
+      if (acc >= 45) break;
+    }
+    angle = (Math.atan2(end.y - from.y, end.x - from.x) * 180) / Math.PI;
+    // When the walk carries on from this very spot (next zone, same floor), point where the red line goes next.
+    const nextIds = currentLegs && currentLegs[activeLegIndex + 1] && currentLegs[activeLegIndex + 1].nodeIds;
+    if (nextIds && nextIds.length > 1) {
+      const first = graph.nodes[nextIds[0]];
+      if (Math.hypot(first.x - end.x, first.y - end.y) < 30) {
+        let to = graph.nodes[nextIds[1]];
+        let run = 0;
+        let before = first;
+        for (let k = 1; k < nextIds.length; k++) {
+          const n = graph.nodes[nextIds[k]];
+          run += Math.hypot(n.x - before.x, n.y - before.y);
+          before = n;
+          to = n;
+          if (run >= 45) break;
+        }
+        if (Math.hypot(to.x - first.x, to.y - first.y) > 1) angle = (Math.atan2(to.y - first.y, to.x - first.x) * 180) / Math.PI;
+      }
+    }
   }
   setEndArrow(svgRoot, arrow, end.x, end.y, angle);
 
@@ -476,7 +504,7 @@ function playRouteAnimation() {
   line.getBoundingClientRect(); // commit the hidden state before animating
 
   // One steady speed from start to finish (no slowing down near the end); longer routes simply take longer.
-  const seconds = Math.max(1.5, length / 150);
+  const seconds = Math.max(1.5 / (state.routeSpeed || 1), length / (150 * (state.routeSpeed || 1)));
   line.style.transition = reduceMotion.matches
     ? 'none'
     : `stroke-dashoffset ${seconds}s linear`;
@@ -739,7 +767,7 @@ function updateLegBanner() {
   } else {
     const done = document.createElement('p');
     done.className = 'leg-done';
-    done.textContent = 'You have arrived. Press Reset to plan another route.';
+    done.textContent = 'You have arrived. Press Navigate again to plan another route.';
     parts.push(done);
   }
   legBanner.classList.toggle('collapsed', legCollapsed);
@@ -788,45 +816,11 @@ function handleReset() {
   setActiveFloor(activeFloorId);
 }
 
-// ---------- After the last step: the next person must press Reset ----------
-const lockDialog = $('lock-dialog');
-const directionsCard = document.querySelector('.directions');
-
+// ---------- After the last step: "Navigate again" gently glows; nothing is locked ----------
 function setRouteLock(on) {
   routeLocked = on;
   resetBtn.classList.toggle('emphasis', on);
-  fromInput.readOnly = on;
-  toInput.readOnly = on;
-  directionsCard.classList.toggle('is-locked', on);
 }
-
-function nudgeReset() {
-  if (lockDialog && typeof lockDialog.showModal === 'function' && !lockDialog.open) lockDialog.showModal();
-  resetBtn.classList.remove('nudge');
-  void resetBtn.offsetWidth; // restart the animation
-  resetBtn.classList.add('nudge');
-}
-
-// Any attempt to change the rooms or preferences while locked gets the warning instead.
-['pointerdown', 'click', 'focusin', 'keydown'].forEach((type) => {
-  directionsCard.addEventListener(type, (event) => {
-    if (!routeLocked) return;
-    if (event.type === 'keydown' && (event.key === 'Tab' || event.key === 'Shift')) return;
-    if (resetBtn.contains(event.target)) return;
-    if (event.target.closest('.search-field, #vertical-pref, #find-route-btn')) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.target.blur) event.target.blur();
-      nudgeReset();
-    }
-  }, true);
-});
-findRouteBtn.addEventListener('click', (event) => {
-  if (!routeLocked) return;
-  event.stopImmediatePropagation();
-  nudgeReset();
-}, true);
-$('lock-dialog-ok').addEventListener('click', () => lockDialog.close());
 resetBtn.addEventListener('animationend', () => resetBtn.classList.remove('nudge'));
 
 findRouteBtn.addEventListener('click', handleFindRoute);
@@ -917,7 +911,6 @@ let wasAdmin = state.admin;
 window.addEventListener('animap:data', () => {
   if (state.admin !== wasAdmin) { // logging in or out starts from a clean slate
     wasAdmin = state.admin;
-    if (lockDialog.open) lockDialog.close();
     handleReset();
     setActiveFloor(HOME_FLOOR);
   }

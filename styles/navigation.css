@@ -875,16 +875,6 @@ html.map-fs body {
   }
 }
 
-.directions.is-locked .search-field,
-.directions.is-locked #vertical-pref,
-.directions.is-locked #find-route-btn {
-  opacity: 0.55;
-}
-
-.directions.is-locked input {
-  cursor: not-allowed;
-}
-
 /* Steps list: plain readable lines, the floor name is just bold */
 .leg-steps {
   position: relative;
@@ -922,4 +912,10 @@ html.map-fs body {
   cursor: not-allowed;
   background: transparent;
   box-shadow: none;
+}
+/* Phones, full-screen map: lift the zoom buttons above the floor bar so they never overlap */
+@media (max-width: 700px) {
+  .map-frame.is-fullscreen .map-tools {
+    bottom: calc(14px + 56px + env(safe-area-inset-bottom, 0px));
+  }
 }
