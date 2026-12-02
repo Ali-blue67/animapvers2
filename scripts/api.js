@@ -74,6 +74,19 @@ export async function logout() {
   emit();
 }
 
+// Full-screen (kiosk) password: checked by the Worker, never stored in the page.
+export async function verifyKioskPassword(password) {
+  await request('/kiosk/verify', { method: 'POST', body: { password } });
+}
+
+export async function changeKioskPassword(current, next, confirm) {
+  await request('/settings/kiosk-password', { method: 'PUT', body: { current, next, confirm } });
+}
+
+export async function changeAdminPassword(current, next, confirm) {
+  await request('/settings/admin-password', { method: 'PUT', body: { current, next, confirm } });
+}
+
 export async function saveRoom(roomId, { name, description, unavailable, legend }) {
   await request(`/rooms/${roomId}`, { method: 'PUT', body: { name, description, unavailable, legend: legend || '' } });
   await loadConfig();

@@ -3,7 +3,9 @@
 // Security model (why it is hard to tamper with):
 //  * Only the admin endpoints can change anything; every one needs a valid,
 //    signed, expiring session cookie (HttpOnly + Secure + SameSite=Strict).
-//  * The admin password is never stored - only a salted PBKDF2 hash (a Worker secret).
+//  * Passwords are never stored - only salted PBKDF2 hashes. The ADMIN_PASSWORD_HASH secret is the
+//    OVERRIDE password: it always works (set from the terminal). Passwords the admin changes inside the
+//    site (admin + full-screen) are hashed into the D1 'settings' table.
 //  * Login is rate limited per IP (5 tries / 15 min) and every change is written to an audit log.
 //  * State-changing requests must come from your own site (Origin check + custom header).
 //  * Inputs are validated (ids, name length, boolean flags, .glb magic bytes and size).
@@ -50,6 +52,33 @@ async function verifyPassword(password, stored) {
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64u(saltB64), iterations: Number(iters) }, key, 256);
   return timingSafeEqual(new Uint8Array(bits), unb64u(hashB64));
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, key, 256);
+  return `pbkdf2$100000$${b64u(salt)}$${b64u(bits)}`;
+}
+
+const getSetting = async (env, key) => {
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
+  return row ? row.value : null;
+};
+const setSetting = (env, key, value) =>
+  env.DB.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+    .bind(key, value, Date.now()).run();
+
+// The override (secret) always works; the in-site password works too once the admin has set one.
+async function adminPasswordOk(env, password) {
+  const stored = await getSetting(env, 'admin_hash');
+  if (stored && (await verifyPassword(password, stored))) return true;
+  return verifyPassword(password, env.ADMIN_PASSWORD_HASH);
+}
+async function kioskPasswordOk(env, password) {
+  const stored = await getSetting(env, 'kiosk_hash');
+  if (stored && (await verifyPassword(password, stored))) return true;
+  return verifyPassword(password, env.ADMIN_PASSWORD_HASH); // until one is set (and as a backup) the override opens it
 }
 
 async function makeToken(env) {
@@ -102,29 +131,81 @@ async function getConfig(env) {
   return json({ overrides, models: modelMap, legends: legendRows.results.map((l) => ({ id: l.id, label: l.label, color: l.color })) }, 200, { 'Cache-Control': 'public, max-age=15' });
 }
 
-async function login(request, env) {
-  const ip = clientIp(request);
+// Per-IP wrong-password counter (5 tries / 15 min), one bucket per kind of password check.
+async function attemptGate(env, request, bucket) {
+  const ip = `${bucket}${clientIp(request)}`;
   const now = Date.now();
   const row = await env.DB.prepare('SELECT count, first_at FROM login_attempts WHERE ip = ?').bind(ip).first();
   let count = row && now - row.first_at < WINDOW_MS ? row.count : 0;
-  if (count >= MAX_TRIES) return json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+  return {
+    blocked: count >= MAX_TRIES,
+    async fail() {
+      await new Promise((r) => setTimeout(r, 400)); // slows guessing a little more
+      count += 1;
+      await env.DB.prepare('INSERT INTO login_attempts (ip, count, first_at) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET count = ?, first_at = CASE WHEN ? - first_at >= ? THEN ? ELSE first_at END')
+        .bind(ip, count, now, count, now, WINDOW_MS, now).run();
+    },
+    clear: () => env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run(),
+  };
+}
 
-  let body;
-  try { body = await request.json(); } catch { return json({ error: 'Bad request' }, 400); }
-  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+const TOO_MANY = { error: 'Too many attempts. Try again in 15 minutes.' };
+const readBody = async (request) => { try { return await request.json(); } catch { return null; } };
+const asPassword = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
 
-  if (!password || !(await verifyPassword(password, env.ADMIN_PASSWORD_HASH))) {
-    await new Promise((r) => setTimeout(r, 400)); // slows guessing a little more
-    count += 1;
-    await env.DB.prepare('INSERT INTO login_attempts (ip, count, first_at) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET count = ?, first_at = CASE WHEN ? - first_at >= ? THEN ? ELSE first_at END')
-      .bind(ip, count, now, count, now, WINDOW_MS, now).run();
+async function login(request, env) {
+  const gate = await attemptGate(env, request, '');
+  if (gate.blocked) return json(TOO_MANY, 429);
+  const body = await readBody(request);
+  if (!body) return json({ error: 'Bad request' }, 400);
+  const password = asPassword(body.password);
+
+  if (!password || !(await adminPasswordOk(env, password))) {
+    await gate.fail();
     await audit(env, request, 'login_failed');
     return json({ error: 'Incorrect password.' }, 401);
   }
 
-  await env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run();
+  await gate.clear();
   await audit(env, request, 'login_ok');
   return json({ admin: true }, 200, { 'Set-Cookie': cookie(env, await makeToken(env), SESSION_MS / 1000) });
+}
+
+// The TV page asks this before it goes full screen or leaves it. No sign-in needed, but it is rate limited.
+async function kioskVerify(request, env) {
+  const gate = await attemptGate(env, request, 'k:');
+  if (gate.blocked) return json(TOO_MANY, 429);
+  const body = await readBody(request);
+  if (!body) return json({ error: 'Bad request' }, 400);
+  const password = asPassword(body.password);
+  if (!password || !(await kioskPasswordOk(env, password))) {
+    await gate.fail();
+    return json({ error: 'Incorrect password.' }, 401);
+  }
+  await gate.clear();
+  return json({ ok: true });
+}
+
+// Admin only: change the full-screen password or the admin password (needs the current one).
+async function changePassword(request, env, which) {
+  const gate = await attemptGate(env, request, 'c:');
+  if (gate.blocked) return json(TOO_MANY, 429);
+  const body = await readBody(request);
+  if (!body) return json({ error: 'Bad request' }, 400);
+  const current = asPassword(body.current);
+  const next = asPassword(body.next);
+  if (next.length < 8) return json({ error: 'The new password must be at least 8 characters.' }, 400);
+  if (typeof body.confirm === 'string' && body.confirm !== next) return json({ error: 'The two new passwords do not match.' }, 400);
+  const ok = current && (which === 'kiosk' ? await kioskPasswordOk(env, current) : await adminPasswordOk(env, current));
+  if (!ok) {
+    await gate.fail();
+    await audit(env, request, `${which}_password_change_failed`);
+    return json({ error: 'The current password is not correct.' }, 401);
+  }
+  await gate.clear();
+  await setSetting(env, which === 'kiosk' ? 'kiosk_hash' : 'admin_hash', await hashPassword(next));
+  await audit(env, request, `${which}_password_changed`);
+  return json({ ok: true });
 }
 
 async function putRoom(request, env, roomId) {
@@ -209,9 +290,13 @@ async function route(request, env, url) {
   if (!sameOrigin(request, url)) return json({ error: 'Forbidden' }, 403);
 
   if (p === '/api/login' && method === 'POST') return login(request, env);
+  if (p === '/api/kiosk/verify' && method === 'POST') return kioskVerify(request, env);
   if (p === '/api/logout' && method === 'POST') return json({ admin: false }, 200, { 'Set-Cookie': cookie(env, '', 0) });
 
   if (!(await readSession(request, env))) return json({ error: 'Sign in required' }, 401);
+
+  if (p === '/api/settings/kiosk-password' && method === 'PUT') return changePassword(request, env, 'kiosk');
+  if (p === '/api/settings/admin-password' && method === 'PUT') return changePassword(request, env, 'admin');
 
   const mRoom = /^\/api\/rooms\/([a-z0-9-]{3,80})$/.exec(p);
   if (mRoom && method === 'PUT') return putRoom(request, env, mRoom[1]);
@@ -251,6 +336,7 @@ async function repairDatabase(env) {
     'CREATE TABLE IF NOT EXISTS legends (id TEXT PRIMARY KEY, label TEXT NOT NULL, color TEXT NOT NULL, updated_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS models (level_id TEXT PRIMARY KEY, version INTEGER NOT NULL, size INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, ip TEXT, action TEXT NOT NULL, target TEXT)',
   ];
   for (const sql of stmts) await env.DB.prepare(sql).run();

@@ -863,8 +863,9 @@ function setMapFullscreen(on) {
   fsBtn.title = on ? 'Exit full screen' : 'Full screen';
   if (on) {
     syncFsFloorBar();
-    if (mapFrame.requestFullscreen) mapFrame.requestFullscreen().catch(() => {});
-  } else if (document.fullscreenElement) {
+    // In kiosk mode the whole page is already full screen; just use the full-window map layout.
+    if (!document.documentElement.classList.contains('kiosk') && mapFrame.requestFullscreen) mapFrame.requestFullscreen().catch(() => {});
+  } else if (document.fullscreenElement && !document.documentElement.classList.contains('kiosk')) {
     document.exitFullscreen().catch(() => {});
   }
   refreshMapSize();
@@ -872,7 +873,7 @@ function setMapFullscreen(on) {
 
 fsBtn.addEventListener('click', () => setMapFullscreen(!mapIsFullscreen));
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && mapIsFullscreen) setMapFullscreen(false);
+  if (!document.fullscreenElement && mapIsFullscreen && !document.documentElement.classList.contains('kiosk')) setMapFullscreen(false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && mapIsFullscreen) setMapFullscreen(false);

@@ -19,23 +19,6 @@ body.app {
   pointer-events: none;
 }
 
-.skeleton-progress {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  height: 3px;
-  background: transparent;
-}
-
-.loading-fill {
-  width: 0;
-  height: 100%;
-  background: var(--green-700);
-  transition: width 0.35s var(--ease);
-}
-
 /* Every grey piece shimmers */
 .sk,
 .sk-block,

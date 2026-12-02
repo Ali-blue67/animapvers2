@@ -1,5 +1,6 @@
 // Admin sign-in (shared by the welcome page and the app) and the room editor.
-import { state, bootstrap, login, logout, saveRoom, resetRoom, addLegend, removeLegend } from './api.js';
+import { state, bootstrap, login, logout, saveRoom, resetRoom, addLegend, removeLegend, changeAdminPassword, changeKioskPassword } from './api.js';
+import { isKiosk, kioskAvailable, startKiosk, stopKiosk } from './kiosk.js';
 import { getLegends, legendOf, legendFill } from './campus-data.js';
 import { createIcon } from './icons.js';
 
@@ -64,13 +65,91 @@ export function openLogin() {
 }
 
 // ---------- Header (top right) ----------
+const onAppPage = () => document.body.classList.contains('app'); // the home page has no full-screen mode
+
+// A small drop-down panel under a header button, holding a change-password form.
+function passwordMenu({ title, help, save }) {
+  const field = (id, label, auto) => {
+    const input = el('input', { type: 'password', id, autocomplete: auto, maxLength: 200, required: true });
+    return { input, row: [el('label', { htmlFor: id }, label), input] };
+  };
+  const cur = field(`${title}-cur`.replace(/\s/g, '-'), 'Current password', 'current-password');
+  const next = field(`${title}-new`.replace(/\s/g, '-'), 'New password', 'new-password');
+  const again = field(`${title}-again`.replace(/\s/g, '-'), 'Confirm new password', 'new-password');
+  const msg = el('p', { className: 'form-note', role: 'status' });
+  const btn = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Save new password');
+  const form = el('form', { className: 'menu-form' },
+    el('h3', {}, title), el('p', { className: 'menu-help' }, help),
+    ...cur.row, ...next.row, ...again.row, msg, btn);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.dataset.state = '';
+    if (next.input.value !== again.input.value) { msg.dataset.state = 'error'; msg.textContent = 'The new passwords do not match.'; return; }
+    if (next.input.value.length < 8) { msg.dataset.state = 'error'; msg.textContent = 'Use at least 8 characters.'; return; }
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    try {
+      await save(cur.input.value, next.input.value, again.input.value);
+      form.reset();
+      msg.dataset.state = 'ok';
+      msg.textContent = 'Password changed.';
+    } catch (err) {
+      msg.dataset.state = 'error';
+      msg.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  return el('div', { className: 'menu-panel', hidden: true }, form);
+}
+
+const openMenus = new Set();
+function closeMenus(except) {
+  openMenus.forEach((m) => { if (m !== except) m.close(); });
+}
+document.addEventListener('click', (e) => { openMenus.forEach((m) => { if (!m.wrap.contains(e.target)) m.close(); }); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+
+function withMenu(wrap, trigger, panel) {
+  const menu = {
+    wrap,
+    close() { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); },
+    toggle() { const open = panel.hidden; closeMenus(menu); panel.hidden = !open; trigger.setAttribute('aria-expanded', String(open)); },
+  };
+  openMenus.add(menu);
+  trigger.setAttribute('aria-haspopup', 'true');
+  trigger.setAttribute('aria-expanded', 'false');
+  return menu;
+}
+
 function renderHeader(slot) {
+  openMenus.clear();
   slot.replaceChildren();
   if (state.admin) {
-    const out = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn' }, createIcon('logout', { size: 18 }), 'Sign out');
+    // Full screen (admin): a drop-down to change the password the entrance TV uses
+    if (onAppPage()) {
+      const fsTrigger = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn' }, createIcon('maximize', { size: 18 }), 'Full screen', createIcon('chevron-down', { size: 14 }));
+      const fsPanel = passwordMenu({ title: 'Full-screen password', help: 'The password visitors\u2019 TV needs to start and leave full screen.', save: changeKioskPassword });
+      const fsWrap = el('div', { className: 'header-menu' }, fsTrigger, fsPanel);
+      const m = withMenu(fsWrap, fsTrigger, fsPanel);
+      fsTrigger.addEventListener('click', m.toggle);
+      slot.append(fsWrap);
+    }
+    // Sign out + a drop-down to change the admin password
+    const out = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-main' }, createIcon('logout', { size: 18 }), 'Sign out');
     out.addEventListener('click', async () => { await logout(); location.reload(); });
-    slot.append(el('span', { className: 'admin-badge' }, createIcon('lock', { size: 14 }), 'Admin mode'), out);
+    const caret = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-caret', 'aria-label': 'Account options' }, createIcon('chevron-down', { size: 14 }));
+    const pwPanel = passwordMenu({ title: 'Admin password', help: 'Change the password used to sign in to admin mode.', save: changeAdminPassword });
+    const outWrap = el('div', { className: 'header-menu split' }, out, caret, pwPanel);
+    const m2 = withMenu(outWrap, caret, pwPanel);
+    caret.addEventListener('click', m2.toggle);
+    slot.append(el('span', { className: 'admin-badge' }, createIcon('lock', { size: 14 }), 'Admin mode'), outWrap);
   } else {
+    if (onAppPage() && kioskAvailable()) {
+      const fs = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'kiosk-btn' }, createIcon('maximize', { size: 18 }), isKiosk() ? 'Leave full screen' : 'Full screen');
+      fs.addEventListener('click', () => (isKiosk() ? stopKiosk() : startKiosk()));
+      slot.append(fs);
+    }
     const btn = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'admin-login-btn' }, createIcon('user', { size: 18 }), 'Admin login');
     btn.addEventListener('click', openLogin);
     slot.append(btn);
@@ -84,6 +163,7 @@ export async function initHeader() {
   await bootstrap();
   renderHeader(slot);
   document.body.classList.toggle('is-admin', state.admin);
+  window.addEventListener('animap:kiosk', () => renderHeader(slot));
   window.addEventListener('animap:data', () => {
     renderHeader(slot);
     document.body.classList.toggle('is-admin', state.admin);

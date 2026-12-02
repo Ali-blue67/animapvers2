@@ -239,17 +239,23 @@ const arc = (cx, cy, r, a0, a1, n = 6) =>
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   });
 
+// The walkway joining HS Building 2 to HS Building 1 (beside the elevator) steps sideways once.
+// It is the same size on every floor: JOG is that sideways step in on-screen units, and the step
+// sits the same fraction of the way down between the two buildings.
+const JOG = 96;
+const JOG_AT = 0.57;
+
 // ===================== LOWER GROUND =====================
 const lowerGround = buildFloor({
   id: 'lower-ground', label: 'Lower Ground (LG)', k: 1.3, hallWidth: 24,
   corridors: [
-    { pts: [[394, 85], [194, 85], [194, 269], [500, 269]] },
+    { pts: [[394, 85], [194 - JOG / 1.3, 85], [194 - JOG / 1.3, 85 + JOG_AT * 184], [194, 85 + JOG_AT * 184], [194, 269], [500, 269]] },
     { pts: [[302, 616], [617, 616]] },
     { pts: [[490, 505], [490, 616]], pwd: false }, // stairs up to the HS Cafeteria (red)
     { pts: [[622, 505], [622, 595], [526, 595], [526, 616]] }, // ramp up (blue)
   ],
   items: [
-    S('stairs-1', 250, 105), F('female-restroom', 214, 168, 'Building 2'),
+    S('stairs-1', 250, 105), F('female-restroom', 160, 140, 'Building 2'),
     S('stairs-2', 285, 240), M('male-restroom', 316, 240, 'Building 1'), E(173, 261),
     R('housekeeper', 'Housekeeper’s Quarters', '', 303, 396, 92, 158),
     R('lrc-basement', 'Learning Resource Center Basement', '', 404, 521, 58, 158, { linkTo: 'lrc-stairs' }), // reached only from the stairs inside the LRC UG
@@ -282,7 +288,7 @@ const ciX = (x) => 420 + (x - 400) * 1.0571;
 const ciY = (y) => 9 + (y - 35) * 1.0571;
 const ci = (pts) => cth.pts(pts.map(([x, y]) => [ciX(x), ciY(y)]));
 const cr = (id, name, code, x1, x2, y1, y2, o) => cth.room(id, name, code, ciX(x1), ciX(x2), ciY(y1), ciY(y2), o);
-const ci1 = (t, id, x, y, name) => cth.c(t, id, ciX(x), ciY(y), name);
+const ci1 = (t, id, x, y, name, o) => cth.c(t, id, ciX(x), ciY(y), name, o);
 const mthWalk = [[436, 26], [436, 546], ...arc(461, 546, 25, 180, 90, 10), ...arc(528, 596, 25, 270, 360, 10)];
 const pathWalk = [[52, 706], [459, 706], [459, 187], ...arc(478, 187, 19, 180, 270, 5), [594, 168], [594, 26]];
 
@@ -291,19 +297,19 @@ const upperGround = buildFloor({
   corridors: [
     // HS Building 1 + 2 loop
     // The loop is open along the top: nothing runs over the LRC UG, so the stairs on its left are only reached from the left hallway.
-    { pts: [[246, 84], [200, 84], [200, 314], [768, 314], [768, 84], [387, 84]] },
+    { pts: [[246, 84], [200 - JOG / 2, 84], [200 - JOG / 2, 84 + JOG_AT * 230], [200, 84 + JOG_AT * 230], [200, 314], [768, 314], [768, 84], [387, 84]] },
     { pts: [[542, 314], [542, 376]] },
     { pts: [[469, 376], [586, 376]] },
     { pts: [[586, 314], [586, 376]], pwd: false }, // red: steps
     { pts: [[586, 376], [586, 695]] },
     { pts: [[469, 465], [586, 465]], pwd: false }, // red: steps
-    { pts: [[469, 314], [469, 538]] },
-    { pts: [[469, 538], [469, 558]], pwdOnly: true }, // the wheelchair ramp: only for going BELOW the HS Cafeteria
+    { pts: [[469, 314], [469, 558]] }, // straight down to the HS Cafeteria entrance
+    { pts: [[469, 531], [486, 531], [486, 558]], pwdOnly: true }, // the wheelchair ramp: a short side path, only for going BELOW the HS Cafeteria
     { pts: [[358, 480], [469, 480]] }, // to the HS Chapel, level with the top of the National Bookstore
+    { pts: [[427, -48], [427, -33], [503, -33], [503, 84]] }, // Ecology Center -> HS Building 2
     // hall along the cafeteria roof with two short stubs (into the cafeteria) and the red stairs down
     { pts: [[285, 538], [469, 538]] },
     { pts: [[285, 538], [285, 558]] },
-    { pts: [[453, 538], [453, 558]] }, // the green line: the way INTO the cafeteria
     { pts: [[366, 538], [366, 558]], pwd: false },
     // Gate 2.5 -> road -> MTH/CTH
     { pts: [[586, 419], ...path_.pts(pathWalk).map(([x, y]) => [x, y])] },
@@ -326,7 +332,7 @@ const upperGround = buildFloor({
   ],
   items: [
     // Building 2 (top)
-    S('stairs-lrc', 241, 105), S('stairs-lrc-in', 271, 135, { linkTo: 'lrc' }), M('malebath-ug2', 436, 104, 'Building 2'), S('stairs-4', 460, 104), S('stairs-5', 725, 107),
+    F('femalebath-ug2', 175, 150, 'Building 2'), S('stairs-lrc', 241, 105), S('stairs-lrc-in', 271, 135, { linkTo: 'lrc' }), M('malebath-ug2', 436, 104, 'Building 2'), S('stairs-4', 460, 104), S('stairs-5', 725, 107),
     R('lrc', 'Learning Resource Center UG', '', 254, 423, 90, 178, { doorAt: [405, 90] }),
     R('stock-room-2', 'Stock Room 2', '', 475, 513, 92, 146),
     R('lsh215', 'Junior High School Faculty Department', 'LSH 215', 513, 554, 92, 146, { cat: 'purple' }),
@@ -334,7 +340,7 @@ const upperGround = buildFloor({
     R('lsh213', 'ASET Faculty Department', 'LSH 213', 594, 633, 92, 146, { cat: 'purple' }),
     R('lsh212', 'Patriot’s Lounge / Sports Equipment Stock Room', 'LSH 212', 633, 673, 92, 146, { cat: 'purple' }),
     R('lsh211', 'Parent’s Association Office', 'LSH 211', 673, 714, 92, 146),
-    R('hs-court', 'HS Court', '', 509, 750, 6, 70, { door: 'bottom' }),
+    R('hs-court', 'HS Court', '', 517, 750, 6, 70, { door: 'bottom' }),
     // Building 1 (bottom)
     S('stairs-1', 228, 291), M('malebath', 250, 291, 'Building 1'), E(171, 309),
     F('femalebath', 439, 287, 'Building 1'), S('stairs-2', 462, 287), S('stairs-3', 690, 288),
@@ -348,6 +354,8 @@ const upperGround = buildFloor({
     R('lsh118', 'Student’s HIVE', 'LSH 118', 594, 634, 247, 301),
     R('lsh119', 'Global Classroom', 'LSH 119', 634, 674, 247, 301),
     R('stock-room-1', 'Stock Room 1', '', 705, 746, 245, 299),
+    // Ecology Center: north of the HS Court, joined to HS Building 2 by a path that runs along the court's left edge
+    R('ecology-center', 'Ecology Center', '', 367, 465, -117, -54, { doorAt: [427, -54], door: 'bottom' }),
     // Gate 2.5 and the right-hand column
     C('GATE', 'gate-2-5', 590, 416, 'Gate 2.5 (Entrance)', { pinned: true, noStub: true }), // the EN circle: where the gate path meets the corridor
     R('hs-clinic', 'HS Clinic', '', 505, 579, 382, 407, { door: 'right' }),
@@ -358,13 +366,14 @@ const upperGround = buildFloor({
     R('swc', 'SWC Office', '', 516, 579, 607, 650, { door: 'right' }),
     R('conference-room', 'Conference Room', '', 516, 579, 652, 695, { door: 'right' }),
     // Chapel and cafeteria (1st floor)
+    F('chapel-femalebath', 395, 452, 'HS Chapel'),
     R('hs-chapel', 'HS Chapel', '', 253, 352, 416, 502, { door: 'right', doorAt: [352, 480] }),
-    R('hs-cafeteria', 'HS Cafeteria', '', 259, 475, 564, 695, { doorAt: [453, 564], door: 'top' }),
+    R('hs-cafeteria', 'HS Cafeteria', '', 259, 475, 564, 695, { doorAt: [467, 564], door: 'top' }),
     // everything inside the cafeteria is reached by the green line (the right-hand stub), never by the ramp path
     C('S', 'cafe-stairs-l', 272, 584, 'Stairs', { noStub: true, hallAt: [285, 558] }), F('cafe-femalebath', 272, 610, 'Cafeteria', { noStub: true, hallAt: [285, 558] }),
-    C('S', 'cafe-stairs-r', 462, 584, 'Stairs', { noStub: true, hallAt: [453, 558] }), M('cafe-malebath', 462, 610, 'Cafeteria', { noStub: true, hallAt: [453, 558] }),
+    C('S', 'cafe-stairs-r', 462, 584, 'Stairs', { noStub: true, hallAt: [469, 552] }), M('cafe-malebath', 462, 610, 'Cafeteria', { noStub: true, hallAt: [469, 552] }),
     C('S', 'cafe-stairs-down', 366, 549, 'Stairs', { noStub: true }),
-    C('RAMP', 'cafe-ramp-down', 469, 549, 'Ramp', { noStub: true }), // on the short wheelchair path at the end of the straight path
+    C('RAMP', 'cafe-ramp-down', 486, 548, 'Ramp', { noStub: true }), // at the end of the short wheelchair side path
     // ---- Mariano Trias Hall (MTH) ----
     mth.room('mth101', 'MTH 101', '', 564, 661, 73, 146, { door: 'left' }),
     mth.room('mth102', 'MTH 102', '', 562, 661, 146, 218, { door: 'left' }),
@@ -391,7 +400,7 @@ const upperGround = buildFloor({
     cr('cth104', 'CTH 104', '', 596, 674, 569, 626, { door: 'left' }),
     cr('cth105', 'CTH 105', '', 596, 674, 628, 685, { door: 'left' }),
     ci1('S', 'cth-stairs-1', 384, 314, 'Stairs'), ci1('F', 'cth-femalebath-1', 384, 340, 'Female Bathroom (Candido Tirona Hall, left)'),
-    ci1('F', 'cth-femalebath-2', 556, 410, 'Female Bathroom (Candido Tirona Hall, right)'), ci1('M', 'cth-malebath', 584, 410, 'Male Bathroom (Candido Tirona Hall)'),
+    ci1('F', 'cth-femalebath-2', 580, 390, 'Female Bathroom (Candido Tirona Hall, right)', { noStub: true, hallAt: cth.p(ciX(580), ciY(437)) }), ci1('M', 'cth-malebath', 580, 418, 'Male Bathroom (Candido Tirona Hall)'), // stacked beside CTH 101: women's above men's, as in the newest PDF
     ci1('S', 'cth-stairs-2', 522, 418, 'Stairs'), ci1('S', 'cth-stairs-3', 518, 650, 'Stairs'), ci1('S', 'cth-stairs-4', 383, 618, 'Stairs'),
   ],
   decor: [
@@ -414,14 +423,14 @@ const upperGround = buildFloor({
 const floor2 = buildFloor({
   id: 'level-2', label: '2nd Floor', k: 2, hallWidth: 24, panZoom: true,
   corridors: [
-    { pts: [[906, 34], [396, 34], [396, 276], [915, 276]] },
+    { pts: [[906, 34], [396 - JOG / 2, 34], [396 - JOG / 2, 34 + JOG_AT * 242], [396, 34 + JOG_AT * 242], [396, 276], [915, 276]] },
     { pts: [[901, 34], [901, 73]] },
     // HS Cafeteria 2nd floor: its own loop (green on the PDF = not wheelchair accessible), NOT joined to Building 1/2
     { pts: [[339, 502], [729, 502], [729, 744], [339, 744], [339, 502]], pwd: false },
   ],
   items: [
     S('stairs-b2-1', 439, 57), F('femalebath-b2', 644, 53, 'Building 2'), S('stairs-b2-2', 669, 53), S('stairs-b2-3', 866, 53),
-    M('malebath-b2', 416, 154, 'Building 2'),
+    M('malebath-b2', 372, 104, 'Building 2'),
     S('stairs-b1-1', 434, 250), M('malebath-b1', 457, 250, 'Building 1'), S('stairs-b1-3', 859, 253),
     F('femalebath-b1', 645, 256, 'Building 1'), S('stairs-b1-2', 665, 256), E(365, 269),
     R('lsh229', 'TPS Lab 2 & TESDA Registrar and Processing Office & Audit Room', 'LSH 229', 452, 507, 45, 101),
@@ -449,12 +458,12 @@ const floor2 = buildFloor({
 const floor3 = buildFloor({
   id: 'level-3', label: '3rd Floor', k: 1.25, hallWidth: 24,
   corridors: [
-    { pts: [[989, 202], [160, 202], [160, 583], [983, 583]] },
+    { pts: [[989, 202], [160 - JOG / 1.25, 202], [160 - JOG / 1.25, 202 + JOG_AT * 381], [160, 202 + JOG_AT * 381], [160, 583], [983, 583]] },
     { pts: [[979, 202], [979, 256]] },
   ],
   items: [
     S('stairs-b2-1', 202, 239), S('stairs-b2-2', 573, 233), F('femalebath-b2', 613, 234, 'Building 2'), S('stairs-b2-3', 925, 229),
-    M('malebath-b2', 190, 390, 'Building 2'),
+    M('malebath-b2', 110, 330, 'Building 2'),
     S('stairs-b1-1', 201, 538), M('malebath-b1', 236, 538, 'Building 1'), F('femalebath-b1', 553, 552, 'Building 1'),
     S('stairs-b1-2', 584, 552), S('stairs-b1-3', 891, 548), E(111, 572),
     R('stock-room-4', 'Stock Room 4', '', 236, 292, 217, 305), R('lsh239', 'LSH 239', '', 292, 359, 217, 305),
@@ -474,12 +483,12 @@ const floor3 = buildFloor({
 const floor4 = buildFloor({
   id: 'level-4', label: '4th Floor', k: 1.25, hallWidth: 24,
   corridors: [
-    { pts: [[970, 201], [125, 201], [125, 585], [1007, 585]] },
+    { pts: [[970, 201], [138 - JOG / 1.25, 201], [138 - JOG / 1.25, 201 + JOG_AT * 384], [138, 201 + JOG_AT * 384], [138, 585], [1007, 585]] },
     { pts: [[961, 201], [961, 244]] },
   ],
   items: [
     S('stairs-b2-1', 185, 238), F('femalebath-b2', 550, 233, 'Building 2'), S('stairs-b2-2', 588, 233), S('stairs-b2-3', 901, 233),
-    M('malebath-b2', 149, 393, 'Building 2'),
+    M('malebath-b2', 88, 330, 'Building 2'),
     S('stairs-b1-1', 178, 543), M('malebath-b1', 214, 543, 'Building 1'), F('femalebath-b1', 552, 553, 'Building 1'),
     S('stairs-b1-2', 582, 553), S('stairs-b1-3', 891, 550), E(70, 575),
     R('stock-room-5', 'Stock Room 5', '', 211, 265, 220, 307),
