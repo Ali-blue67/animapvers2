@@ -463,7 +463,7 @@ const floor3 = buildFloor({
   items: [
     S('stairs-b2-1', 202, 239), S('stairs-b2-2', 573, 233), F('femalebath-b2', 613, 234, 'Building 2'), S('stairs-b2-3', 925, 229),
     M('malebath-b2', 110, 330, 'Building 2'),
-    S('stairs-b1-1', 201, 538), M('malebath-b1', 236, 538, 'Building 1'), F('femalebath-b1', 553, 552, 'Building 1'),
+    S('stairs-b1-1', 207, 548), M('malebath-b1', 236, 538, 'Building 1'), F('femalebath-b1', 553, 552, 'Building 1'),
     S('stairs-b1-2', 584, 552), S('stairs-b1-3', 891, 548), E(111, 572),
     R('stock-room-4', 'Stock Room 4', '', 236, 292, 217, 305), R('lsh239', 'LSH 239', '', 292, 359, 217, 305),
     R('lsh238', 'LSH 238', '', 359, 423, 217, 305), R('lsh237', 'LSH 237', '', 423, 487, 217, 305), R('lsh236', 'LSH 236', '', 487, 551, 217, 305),
@@ -488,7 +488,7 @@ const floor4 = buildFloor({
   items: [
     S('stairs-b2-1', 185, 238), F('femalebath-b2', 550, 233, 'Building 2'), S('stairs-b2-2', 588, 233), S('stairs-b2-3', 901, 233),
     M('malebath-b2', 88, 330, 'Building 2'),
-    S('stairs-b1-1', 178, 543), M('malebath-b1', 214, 543, 'Building 1'), F('femalebath-b1', 552, 553, 'Building 1'),
+    S('stairs-b1-1', 185, 553), M('malebath-b1', 214, 543, 'Building 1'), F('femalebath-b1', 552, 553, 'Building 1'),
     S('stairs-b1-2', 582, 553), S('stairs-b1-3', 891, 550), E(70, 575),
     R('stock-room-5', 'Stock Room 5', '', 211, 265, 220, 307),
     R('scilab4', 'Science Lab 4', 'LSH 248 - 249', 265, 359, 220, 307),
