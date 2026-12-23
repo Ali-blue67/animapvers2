@@ -148,7 +148,7 @@ async function getConfig(env) {
   const modelMap = {};
   models.results.forEach((m) => (modelMap[m.level_id] = { version: m.version, size: m.size }));
   const routeSpeed = await readRouteSpeed(env);
-  return json({ overrides, routeSpeed, models: modelMap, legends: legendRows.results.map((l) => ({ id: l.id, label: l.label, color: l.color })) }, 200, { 'Cache-Control': 'public, max-age=15' });
+  return json({ overrides, routeSpeed, models: modelMap, legends: legendRows.results.map((l) => ({ id: l.id, label: l.label, color: l.color })) });
 }
 
 // Per-IP wrong-password counter (5 tries / 15 min), one bucket per kind of password check.
@@ -170,7 +170,13 @@ async function attemptGate(env, request, bucket) {
 }
 
 const TOO_MANY = { error: 'Too many attempts. Try again in 15 minutes.' };
-const readBody = async (request) => { try { return await request.json(); } catch { return null; } };
+// Only a JSON object counts as a body ("null", numbers or broken text are refused, not crashed on).
+const readBody = async (request) => {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : null;
+  } catch { return null; }
+};
 const asPassword = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
 
 async function login(request, env) {
@@ -229,8 +235,8 @@ async function changePassword(request, env, which) {
 }
 
 async function putRoom(request, env, roomId) {
-  let body;
-  try { body = await request.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const body = await readBody(request);
+  if (!body) return json({ error: 'Bad request' }, 400);
   const name = body.name === undefined || body.name === null ? null : cleanName(body.name);
   // description: empty = show the room number instead
   const description = body.description === undefined || body.description === null ? null : cleanDesc(body.description) || null;
@@ -253,8 +259,8 @@ async function putRoom(request, env, roomId) {
 }
 
 async function postLegend(request, env, id) {
-  let body;
-  try { body = await request.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const body = await readBody(request);
+  if (!body) return json({ error: 'Bad request' }, 400);
   const label = typeof body.label === 'string' ? cleanName(body.label).slice(0, 30) : '';
   const color = typeof body.color === 'string' ? body.color.trim() : '';
   if (!label) return json({ error: 'Give the legend a name.' }, 400);
@@ -294,6 +300,60 @@ async function getModel(env, level) {
   });
 }
 
+// ---------- digital logbook: website -> this Worker -> Google Apps Script -> Google Sheet ----------
+// Secrets (never in the code): LOGBOOK_URL = the Apps Script web-app link, LOGBOOK_TOKEN = the password inside the script.
+const LOG_MAX_TASK_MS = 2 * 60 * 60 * 1000; // a task longer than 2 hours is not a real task
+const logHits = new Map(); // ip -> [timestamps]: a light brake (per Worker instance) against spam
+const cleanLogText = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 150);
+
+function logRateOk(ip) {
+  const now = Date.now();
+  const recent = (logHits.get(ip) || []).filter((t) => now - t < 60000);
+  recent.push(now);
+  logHits.set(ip, recent);
+  if (logHits.size > 500) logHits.clear();
+  return recent.length <= 30;
+}
+
+async function saveLog(request, env) {
+  if (!logRateOk(clientIp(request))) return json({ error: 'Slow down' }, 429);
+  const b = await readBody(request);
+  if (!b || typeof b !== 'object') return json({ error: 'Bad request' }, 400);
+
+  const now = Date.now();
+  const sentAt = Number(b.sentAt);
+  // Clock fix: the visitor's device clock may be a little off. Compare it with ours when it sent the record
+  // and shift both times by that difference. (The task length does not change.)
+  const skew = Number.isFinite(sentAt) && Math.abs(now - sentAt) < 24 * 60 * 60 * 1000 ? now - sentAt : 0;
+  const startMs = Number(b.startMs) + skew;
+  const endMs = Number(b.endMs) + skew;
+  const from = cleanLogText(b.from);
+  const to = cleanLogText(b.to);
+  const id = String(b.id || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64);
+
+  if (!from || !to || !id) return json({ error: 'Missing details' }, 400);
+  if (b.accuracy !== 'Yes' && b.accuracy !== 'No') return json({ error: 'Accuracy must be Yes or No' }, 400);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return json({ error: 'Bad times' }, 400);
+  if (endMs - startMs > LOG_MAX_TASK_MS || endMs > now + 60000) return json({ error: 'Times out of range' }, 400);
+
+  if (!env.LOGBOOK_URL || !env.LOGBOOK_TOKEN) return json({ error: 'Logbook is not connected yet' }, 503);
+
+  let res;
+  try {
+    res = await fetch(env.LOGBOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // text/plain avoids a CORS preflight; Apps Script reads the raw text
+      body: JSON.stringify({ token: env.LOGBOOK_TOKEN, id, from, to, startMs, endMs, accuracy: b.accuracy }),
+      redirect: 'follow', // Apps Script answers with a redirect; the row is already saved by then
+    });
+  } catch {
+    return json({ error: 'Could not reach Google Sheets' }, 502);
+  }
+  const out = await res.json().catch(() => null);
+  if (!res.ok || !out || out.ok !== true) return json({ error: 'Google Sheets did not accept the row' }, 502);
+  return json({ ok: true });
+}
+
 // ---------- router ----------
 async function route(request, env, url) {
   const { pathname: p } = url;
@@ -311,6 +371,7 @@ async function route(request, env, url) {
 
   if (p === '/api/login' && method === 'POST') return login(request, env);
   if (p === '/api/kiosk/verify' && method === 'POST') return kioskVerify(request, env);
+  if (p === '/api/log' && method === 'POST') return saveLog(request, env); // public on purpose: visitors are not signed in
   if (p === '/api/logout' && method === 'POST') return json({ admin: false }, 200, { 'Set-Cookie': cookie(env, '', 0) });
 
   if (!(await readSession(request, env))) return json({ error: 'Sign in required' }, 401);
