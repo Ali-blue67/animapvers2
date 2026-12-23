@@ -393,6 +393,9 @@ function setupSearchField({ input, list, button, onPick, onClear, allowNearest, 
     }
   });
 
+  // Pressing on the list must not take focus out of the box, or the list closes before the click lands.
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+
   // Tabbing away closes the list.
   input.addEventListener('blur', (event) => {
     const next = event.relatedTarget;
