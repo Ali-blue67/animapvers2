@@ -323,6 +323,7 @@ export function renderFloor(root, floor, graph) {
   (floor.connectors || []).forEach((c) => renderIconMarker(root, c));
 
   // Route layers sit last so the line draws over everything else.
+  root.appendChild(svgEl('path', { class: 'route-casing', id: 'route-casing' }));
   root.appendChild(svgEl('path', { class: 'route-line', id: 'route-line' }));
   root.appendChild(svgEl('circle', { r: 9, class: 'route-marker start-marker', id: 'start-marker' }));
   root.appendChild(svgEl('circle', { r: 9, class: 'route-marker end-marker', id: 'end-marker' }));

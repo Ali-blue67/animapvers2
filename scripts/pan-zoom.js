@@ -10,7 +10,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function enablePanZoom(svg, homeRect, worldRect = homeRect) {
   const frame = svg.getBoundingClientRect();
-  const frameAspect =
+  let frameAspect =
     frame.width && frame.height ? frame.width / frame.height : homeRect.width / homeRect.height;
 
   // Grow a rectangle to the frame's aspect ratio (centred), so the
@@ -25,11 +25,11 @@ export function enablePanZoom(svg, homeRect, worldRect = homeRect) {
     return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
   }
 
-  const home = fit(homeRect);
+  let home = fit(homeRect);
   const viewBox = { ...home };
   // Zoom-in is limited; zoom-out stops exactly where the whole floor (plus its white margin) is in view.
-  const minWidth = Math.min(home.width * 0.12, 430);
-  const maxWidth = Math.max(fit(worldRect).width, home.width);
+  let minWidth = Math.min(home.width * 0.12, 430);
+  let maxWidth = Math.max(fit(worldRect).width, home.width);
 
   const pointers = new Map();
   let lastPanPoint = null;
@@ -174,12 +174,29 @@ export function enablePanZoom(svg, homeRect, worldRect = homeRect) {
 
   apply();
 
+  // The frame can change shape (phone rotated, window resized, full screen): keep the same centre and
+  // scale, and redo the sums, so dragging and pinching stay accurate.
+  const observer = window.ResizeObserver ? new ResizeObserver(() => {
+    const now = svg.getBoundingClientRect();
+    if (!now.width || !now.height) return;
+    const aspect = now.width / now.height;
+    if (Math.abs(aspect - frameAspect) < 0.01) return;
+    frameAspect = aspect;
+    home = fit(homeRect);
+    minWidth = Math.min(home.width * 0.12, 430);
+    maxWidth = Math.max(fit(worldRect).width, home.width);
+    Object.assign(viewBox, fit(viewBox));
+    apply();
+  }) : null;
+  if (observer) observer.observe(svg);
+
   return {
     zoomIn: () => zoomBy(0.8),
     zoomOut: () => zoomBy(1.25),
     reset,
     fitTo,
     destroy() {
+      if (observer) observer.disconnect();
       svg.removeEventListener('wheel', onWheel);
       svg.removeEventListener('pointerdown', onPointerDown);
       svg.removeEventListener('pointermove', onPointerMove);

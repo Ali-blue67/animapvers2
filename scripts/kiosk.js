@@ -142,6 +142,11 @@ function onFullscreenChange() {
 document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
+// On the entrance TV the logo must not be a way out of the locked screen.
+document.addEventListener('click', (event) => {
+  if (isKiosk() && event.target.closest && event.target.closest('a.brand')) event.preventDefault();
+});
+
 // A reload leaves full screen (browsers require a tap to re-enter), so remember and lock.
 if (remembered() && document.body.classList.contains('app')) {
   root.classList.add('kiosk');

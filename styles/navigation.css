@@ -919,3 +919,119 @@ html.map-fs body {
     bottom: calc(14px + 56px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ======== Accuracy question: "Is the destination accurate?" Yes / No ======== */
+.accuracy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid rgba(12, 90, 60, 0.18);
+  border-radius: var(--r-md);
+  background: var(--green-50);
+  color: var(--green-900);
+  overflow: hidden;
+  animation: acc-in 0.35s var(--ease) both;
+}
+
+@keyframes acc-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.acc-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Two buttons with a clear gap between them; each is 44px tall (the usual finger-friendly minimum)
+   but only as wide as it needs to be, so the card stays small. */
+.acc-row {
+  display: flex;
+  gap: 16px;
+}
+
+.acc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  max-width: 132px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  background: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 0.12s;
+}
+
+.acc-yes { color: #0b6b3f; }
+.acc-no { color: #b42318; }
+.acc-yes:hover, .acc-yes:focus-visible { background: #0b6b3f; color: #fff; }
+.acc-no:hover, .acc-no:focus-visible { background: #b42318; color: #fff; }
+.acc-btn:active { transform: scale(0.96); }
+.acc-btn:focus-visible, .acc-undo:focus-visible { outline: 3px solid rgba(212, 166, 42, 0.7); outline-offset: 2px; }
+
+.accuracy[data-state='undo'],
+.accuracy[data-state='done'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.acc-thanks {
+  flex: 1 1 150px;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.acc-undo {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green-800);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.acc-undo:disabled { opacity: 0.4; cursor: default; }
+
+/* A thin bar that empties over the 5 seconds the visitor can still change their answer */
+.acc-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: #0b6b3f;
+  transform-origin: left;
+  animation: acc-bar linear forwards;
+}
+
+@keyframes acc-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accuracy { animation: none; }
+  .acc-bar { animation: none; transform: scaleX(0.5); }
+}

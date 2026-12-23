@@ -5,6 +5,7 @@ import { enablePanZoom } from './pan-zoom.js';
 import { findShortestPath, runDijkstra, reconstructPath, splitPathIntoLegs, limitToFloorRange } from './pathfinding.js';
 import { initRoomEditor } from './admin.js';
 import { state } from './api.js';
+import * as logbook from './logbook.js';
 
 const graph = buildCampusGraph();
 let allRooms = getAllRooms();
@@ -35,7 +36,8 @@ let toRoom = null;
 let currentLegs = null;
 let activeLegIndex = 0;
 let legCollapsed = false; // the steps card can be folded up to give the map more room
-let routeLocked = false; // the last step has been shown: the last step has been shown
+let routeLocked = false;
+let arrivalTimer = 0; // fires when the red line touches the destination
 const HOME_FLOOR = 'ground'; // Upper Ground is where everyone starts
 let activeFloorId = HOME_FLOOR;
 let panZoom = null; // controller for the floor currently showing pan/zoom
@@ -137,6 +139,10 @@ function showFloor(floorId) {
   goToLeg(currentLegs.findIndex((leg) => leg.floorId === floorId));
 }
 
+function centerInRow(row, item) {
+  if (item && row.scrollWidth > row.clientWidth) row.scrollLeft = item.offsetLeft - row.offsetLeft - (row.clientWidth - item.offsetWidth) / 2;
+}
+
 function setActiveFloor(floorId) {
   activeFloorId = floorId;
   const floor = floorsById[floorId];
@@ -166,23 +172,27 @@ function setActiveFloor(floorId) {
   });
 
   syncFloorLock();
+  centerInRow(floorSwitcherEl, floorSwitcherEl.querySelector('[aria-pressed="true"]'));
   window.dispatchEvent(new CustomEvent('animap:floor-drawn'));
 }
 
-// Keeps the map clear of the floating steps card: on a wide screen the card takes a column on the left,
+// Keeps the map clear of the floating steps card: on a wide map the card takes a column on the left,
 // otherwise (or while it is folded up) the map simply starts below it.
-const wideQuery = window.matchMedia('(min-width: 900px)');
 function syncOverlay() {
   const show = legBanner.classList.contains('visible');
-  const side = show && wideQuery.matches && !legCollapsed;
+  const wide = mapFrame.clientWidth >= 700;
+  mapFrame.classList.toggle('is-wide', wide);
+  const side = show && wide && !legCollapsed;
   mapFrame.classList.toggle('has-overlay', show);
   mapFrame.classList.toggle('overlay-side', side);
   mapFrame.style.setProperty('--overlay-h', show && !side ? `${legBanner.offsetHeight + 20}px` : '0px');
   mapFrame.style.setProperty('--overlay-w', side ? `${legBanner.offsetWidth + 20}px` : '0px');
 }
 window.addEventListener('resize', () => { if (currentLegs) syncOverlay(); });
+logbook.setLayoutHook(syncOverlay); // the question card changes the route card's height
 
 function clearActiveRoute() {
+  clearTimeout(arrivalTimer);
   currentLegs = null;
   setRouteLock(false);
   activeLegIndex = 0;
@@ -256,7 +266,7 @@ function getMatches(query) {
 const roomName = (room) => (room.code ? `${room.name} (${room.code})` : room.name);
 const roomLabel = (room) => `${roomName(room)} · ${room.floorLabel}`;
 
-function setupSearchField({ input, list, button, onPick, onClear, allowNearest }) {
+function setupSearchField({ input, list, button, onPick, onClear, allowNearest, chosen }) {
   let options = []; // actionable options currently listed
   let activeIndex = -1;
 
@@ -281,6 +291,7 @@ function setupSearchField({ input, list, button, onPick, onClear, allowNearest }
     input.value = item.special ? item.label : roomLabel(item);
     close();
     onPick(item);
+    if (window.matchMedia('(pointer: coarse)').matches) input.blur(); // hide the phone keyboard
   }
 
   function addOption(el, item) {
@@ -369,7 +380,8 @@ function setupSearchField({ input, list, button, onPick, onClear, allowNearest }
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (open && activeIndex >= 0) pick(options[activeIndex].item);
-      else handleFindRoute();
+      else if (open && input.value.trim() && options.length && !chosen()) selectTopMatch();
+      else { close(); handleFindRoute(); }
     } else if (event.key === 'Escape' && open) {
       close();
     }
@@ -381,6 +393,12 @@ function setupSearchField({ input, list, button, onPick, onClear, allowNearest }
     }
   });
 
+  // Tabbing away closes the list.
+  input.addEventListener('blur', (event) => {
+    const next = event.relatedTarget;
+    if (next && !list.contains(next) && next !== button) close();
+  });
+
   if (button) button.addEventListener('click', selectTopMatch);
 }
 
@@ -388,10 +406,15 @@ setupSearchField({
   input: fromInput,
   list: $('from-suggestions'),
   button: $('from-search-btn'),
-  onPick: (room) => { fromRoom = room; },
+  onPick: (room) => { fromRoom = room; logbook.beginTask(); },
   onClear: () => { fromRoom = null; },
+  chosen: () => fromRoom,
   allowNearest: false,
 });
+
+// The task timer starts the first time the visitor types in the From box.
+fromInput.addEventListener('input', () => logbook.beginTask());
+toInput.addEventListener('input', () => logbook.beginNextTask());
 
 setupSearchField({
   input: toInput,
@@ -399,6 +422,7 @@ setupSearchField({
   button: $('to-search-btn'),
   onPick: (room) => { toRoom = room; },
   onClear: () => { toRoom = null; },
+  chosen: () => toRoom,
   allowNearest: true,
 });
 
@@ -430,6 +454,7 @@ function drawRoute(nodeIds) {
   const end = graph.nodes[nodeIds[nodeIds.length - 1]];
 
   $('route-line').setAttribute('d', buildPathString(nodeIds));
+  $('route-casing').setAttribute('d', buildPathString(nodeIds));
   $('start-marker').setAttribute('cx', start.x);
   $('start-marker').setAttribute('cy', start.y);
   $('end-marker').setAttribute('cx', end.x);
@@ -497,18 +522,33 @@ function playRouteAnimation() {
   const line = $('route-line');
   if (!line) return;
   const length = line.getTotalLength();
+  const lines = [$('route-casing'), line];
 
-  line.style.transition = 'none';
-  line.style.strokeDasharray = `${length}`;
-  line.style.strokeDashoffset = `${length}`;
+  lines.forEach((l) => {
+    l.style.transition = 'none';
+    l.style.strokeDasharray = `${length}`;
+    l.style.strokeDashoffset = `${length}`;
+  });
   line.getBoundingClientRect(); // commit the hidden state before animating
 
   // One steady speed from start to finish (no slowing down near the end); longer routes simply take longer.
   const seconds = Math.max(1.5 / (state.routeSpeed || 1), length / (150 * (state.routeSpeed || 1)));
-  line.style.transition = reduceMotion.matches
-    ? 'none'
-    : `stroke-dashoffset ${seconds}s linear`;
-  line.style.strokeDashoffset = '0';
+  lines.forEach((l) => {
+    l.style.transition = reduceMotion.matches ? 'none' : `stroke-dashoffset ${seconds}s linear`;
+    l.style.strokeDashoffset = '0';
+  });
+
+  // When the red line has reached the room on the LAST step, the accuracy question appears.
+  clearTimeout(arrivalTimer);
+  if (currentLegs && activeLegIndex === currentLegs.length - 1 && !logbook.questionIsOpen()) {
+    arrivalTimer = setTimeout(() => {
+      if (!currentLegs || activeLegIndex !== currentLegs.length - 1) return;
+      logbook.markArrived();
+      updateLegBanner();
+      const question = legBanner.querySelector('.accuracy');
+      if (question) question.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    }, reduceMotion.matches ? 0 : seconds * 1000 + 150);
+  }
 
   $('start-marker').classList.add('visible');
   $('end-marker').classList.add('visible');
@@ -592,6 +632,7 @@ function handleFindRoute() {
     false
   );
 
+  logbook.routeShown(roomLabel(fromRoom), toRoom.special ? `${toRoom.name} (${roomLabel(destination)})` : roomLabel(destination));
   goToLeg(0);
   mapFrame.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 
@@ -765,10 +806,9 @@ function updateLegBanner() {
     next.addEventListener('click', () => goToLeg(index + 1));
     parts.push(next);
   } else {
-    const done = document.createElement('p');
-    done.className = 'leg-done';
-    done.textContent = 'You have arrived. Press Navigate again to plan another route.';
-    parts.push(done);
+    // After the red line reaches the room: "Is the destination accurate?" Yes / No (logged to the Google Sheet).
+    const question = logbook.buildPrompt();
+    if (question) parts.push(question);
   }
   legBanner.classList.toggle('collapsed', legCollapsed);
   legBanner.replaceChildren(...parts);
@@ -808,6 +848,7 @@ function updateReplayFloors() {
 }
 
 function handleReset() {
+  logbook.endTask();
   fromInput.value = '';
   toInput.value = '';
   fromRoom = null;

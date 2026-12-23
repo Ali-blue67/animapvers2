@@ -31,6 +31,12 @@ async function request(path, { method = 'GET', body, raw } = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
+    // The 2-hour admin session ran out: say so and show the page as a guest again.
+    if (res.status === 401 && data.error === 'Sign in required' && state.admin) {
+      state.admin = false;
+      emit();
+      window.alert('Your admin session has ended. Please sign in again.');
+    }
     throw err;
   }
   return data;
@@ -71,7 +77,7 @@ export async function login(password) {
 }
 
 export async function logout() {
-  try { await request('/logout', { method: 'POST' }); } catch { /* ignore */ }
+  await request('/logout', { method: 'POST' }); // if this fails the cookie is still there, so do not pretend
   state.admin = false;
   emit();
 }

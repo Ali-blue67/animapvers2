@@ -191,13 +191,22 @@ function renderHeader(slot) {
     }
     // Sign out + a drop-down to change the admin password
     const out = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-main' }, createIcon('logout', { size: 18 }), el('span', { className: 'hb-label' }, 'Sign out'));
-    out.addEventListener('click', async () => { await logout(); location.reload(); });
+    out.addEventListener('click', async () => {
+      out.disabled = true;
+      try {
+        await logout();
+        location.replace('index.html'); // back to the home page; "Back" will not reopen the admin view
+      } catch {
+        out.disabled = false;
+        window.alert('Could not sign out. Check your connection and try again.');
+      }
+    });
     const caret = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn split-caret', 'aria-label': 'Account options' }, createIcon('chevron-down', { size: 14 }));
     const pwPanel = passwordMenu({ title: 'Admin password', help: 'Change the password used to sign in to admin mode.', save: changeAdminPassword });
     const outWrap = el('div', { className: 'header-menu split' }, out, caret, pwPanel);
     const m2 = withMenu(outWrap, caret, pwPanel);
     caret.addEventListener('click', m2.toggle);
-    slot.append(el('span', { className: 'admin-badge' }, createIcon('lock', { size: 14 }), 'Admin mode'), outWrap);
+    slot.append(el('span', { className: 'admin-badge' }, createIcon('lock', { size: 14 }), el('span', { className: 'badge-label' }, 'Admin mode')), outWrap);
   } else {
     if (onAppPage() && kioskAvailable()) {
       const fs = el('button', { type: 'button', className: 'btn btn-secondary btn-sm header-btn', id: 'kiosk-btn' }, createIcon('maximize', { size: 18 }), el('span', { className: 'hb-label' }, isKiosk() ? 'Leave full screen' : 'Full screen'));
@@ -291,6 +300,7 @@ export function initRoomEditor({ svgRoot, getRoom }) {
     if (isBox) drawChips(room);
     fields.disabled = false;
     panel.hidden = false;
+    panel.scrollIntoView({ block: 'nearest' });
     svgRoot.querySelectorAll('.room.selected').forEach((n) => n.classList.remove('selected'));
     const node = svgRoot.querySelector(`.room[data-room-id="${id}"]`);
     if (node) node.classList.add('selected');
@@ -338,6 +348,9 @@ export function initRoomEditor({ svgRoot, getRoom }) {
       svgRoot.querySelectorAll('.room.selected').forEach((n) => n.classList.remove('selected'));
     }
   });
+
+  // Signed out or the session ran out: leave edit mode.
+  window.addEventListener('animap:data', () => { if (editing && !state.admin) toggle.click(); });
 
   // The map captures the pointer while you press on it, which makes the browser report the click as
   // happening on the whole map. So find the room under the pointer ourselves, and ignore drags.

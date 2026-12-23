@@ -21,7 +21,14 @@ camera.position.set(3, 3, 3);
 
 // alpha:true + a fully transparent clear colour lets the page behind
 // the canvas show through, so the model sits on the card's own white.
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+} catch (err) {
+  statusEl.textContent = 'This device cannot show 3D. The 2D map still works.';
+  if (window.finishLoading) window.finishLoading();
+  throw err;
+}
 renderer.setClearColor(0x000000, 0);
 renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -65,7 +72,9 @@ function frameCameraToObject(object) {
 
   const maxDimension = Math.max(size.x, size.y, size.z) || 1;
   const fov = (camera.fov * Math.PI) / 180;
-  const distance = (maxDimension / (2 * Math.tan(fov / 2))) * 1.8;
+  // A tall, narrow screen needs the camera further back, or the sides of the model are cut off.
+  const narrow = Math.min(1, camera.aspect || 1);
+  const distance = ((maxDimension / (2 * Math.tan(fov / 2))) * 1.8) / Math.max(0.55, narrow);
 
   camera.position.set(center.x + distance * 0.6, center.y + distance * 0.5, center.z + distance * 0.6);
   camera.near = maxDimension / 100;
@@ -133,6 +142,8 @@ function loadLevel(levelId) {
   currentUrl = modelPathFor(levelId);
   levelNameEl.textContent = level.label;
   syncAdminPanel();
+  const active = levelListEl.querySelector(`[data-level-id="${levelId}"]`);
+  if (active) levelListEl.scrollLeft = active.offsetLeft - (levelListEl.clientWidth - active.offsetWidth) / 2;
   statusEl.textContent = `Loading ${level.label}\u2026`;
   levelListEl.querySelectorAll('button').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.levelId === levelId));
@@ -242,6 +253,7 @@ window.addEventListener('animap:data', () => {
 
 // Keep the canvas matched to its container (window resize, switching between 2D and 3D).
 new ResizeObserver(() => {
+  if (!container.clientWidth || !container.clientHeight) return; // hidden while the 2D map shows
   camera.aspect = container.clientWidth / container.clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(container.clientWidth, container.clientHeight);
@@ -249,6 +261,7 @@ new ResizeObserver(() => {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (!container.clientWidth) return; // do not draw (or drain a phone battery) while 2D is showing
   controls.update();
   renderer.render(scene, camera);
 }

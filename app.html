@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
-<meta name="theme-color" content="#0b5d3b" />
+<meta name="theme-color" content="#0a4a31" />
 <title>Map | DLSU-D Pathfinder: Indoor Navigation</title>
 <meta name="description" content="Search any room in the DLSU-D HS Complex and follow a route across floors, in 2D or 3D." />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="styles/admin.css" />
 <link rel="stylesheet" href="styles/dialogs.css" />
 <link rel="stylesheet" href="styles/motion.css" />
+<link rel="stylesheet" href="styles/theme.css" />
 </head>
 <body class="app" data-view="2d">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -90,6 +91,7 @@
 
       <!-- 2D NAVIGATION -->
       <section id="navigation-panel" class="view-panel" aria-label="2D navigation">
+        <div class="nav-side">
         <p class="edit-hint admin-only" id="edit-hint" role="status" hidden>Edit mode is on. Tap a room to edit it.</p>
 
         <div class="card directions">
@@ -131,6 +133,55 @@
 
         <div class="replay-floors" id="replay-floors"></div>
 
+        <!-- Admin only: edit the room picked on the map -->
+        <section class="card admin-card admin-only" id="room-editor" hidden aria-labelledby="editor-title">
+          <p class="editor-badge">EDIT MODE</p>
+          <h3 id="editor-title">Click a room on the map</h3>
+          <p class="editor-current" id="editor-current"></p>
+          <fieldset id="editor-fields" class="editor-fields" disabled>
+          <p class="admin-help">Change how this room is named, or close it off. Changes show for every visitor.</p>
+          <label for="editor-name">Title <span class="label-hint">(the bigger text in the room)</span></label>
+          <input type="text" id="editor-name" maxlength="80" autocomplete="off" />
+          <label for="editor-desc">Description <span class="label-hint">(optional, the smaller text)</span></label>
+          <input type="text" id="editor-desc" maxlength="40" autocomplete="off" />
+          <p class="form-note">Leave the description empty to show the room number.</p>
+          <div class="legend-picker" id="editor-legend-wrap">
+            <span class="field-title">Legend colour <span class="label-hint">(the group this room is coloured as)</span></span>
+            <div class="legend-chips" id="editor-legends" role="radiogroup" aria-label="Legend colour"></div>
+            <details class="legend-add">
+              <summary>+ Add a new legend</summary>
+              <div class="legend-add-row">
+                <input type="text" id="new-legend-name" maxlength="30" placeholder="Legend name" autocomplete="off" aria-label="New legend name" />
+                <input type="color" id="new-legend-color" value="#0ea5e9" aria-label="New legend colour" />
+                <button type="button" class="btn btn-secondary btn-sm" id="new-legend-add">Add legend</button>
+              </div>
+            </details>
+          </div>
+          <label class="check-row"><input type="checkbox" id="editor-unavailable" /> <span>Mark as <strong>unavailable</strong> (red stripes on the map)</span></label>
+          <div class="admin-row">
+            <button type="button" class="btn btn-primary btn-sm" id="editor-save">Save</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="editor-reset">Reset to original</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="editor-close">Close</button>
+          </div>
+          </fieldset>
+          <p class="form-note" id="editor-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <details class="legend-box" id="legend-box">
+          <summary>Legend</summary>
+        <ul class="legend" aria-label="Map legend">
+          <li><span class="swatch cat-blue"></span>CSS labs &amp; TESDA</li>
+          <li><span class="swatch cat-orange"></span>Science, food &amp; computer labs</li>
+          <li><span class="swatch cat-yellow"></span>Offices &amp; services</li>
+          <li><span class="swatch cat-green"></span>Classrooms</li>
+          <li><span class="swatch cat-purple"></span>Faculty offices</li>
+          <li><span class="swatch cat-gray"></span>Other rooms</li>
+          <li><span class="swatch swatch-pwd"></span>PWD route (elevator &amp; ramps)</li>
+        </ul>
+        </details>
+        </div>
+
+        <div class="nav-map">
         <div class="map-frame" id="map-frame">
           <!-- Floating glass instructions: stay put while the map is panned -->
           <div class="leg-banner" id="leg-banner" aria-live="polite"></div>
@@ -161,53 +212,7 @@
           <button type="button" class="icon-btn" id="floor-up-btn" disabled aria-label="Floor above"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5l0 14"/><path d="M18 11l-6 -6"/><path d="M6 11l6 -6"/></svg></button>
           </div>
         </div>
-
-        <!-- Admin only: edit the room picked on the map -->
-        <section class="card admin-card admin-only" id="room-editor" hidden aria-labelledby="editor-title">
-          <p class="editor-badge">EDIT MODE</p>
-          <h3 id="editor-title">Click a room on the map</h3>
-          <p class="editor-current" id="editor-current"></p>
-          <fieldset id="editor-fields" class="editor-fields" disabled>
-          <p class="admin-help">Change how this room is named, or close it off. Changes show for every visitor.</p>
-          <label for="editor-name">Title <span class="label-hint">(the bigger text in the room)</span></label>
-          <input type="text" id="editor-name" maxlength="80" autocomplete="off" />
-          <label for="editor-desc">Description <span class="label-hint">(optional, the smaller text)</span></label>
-          <input type="text" id="editor-desc" maxlength="40" autocomplete="off" />
-          <p class="form-note">Leave the description empty to show the room number.</p>
-          <div class="legend-picker" id="editor-legend-wrap">
-            <span class="field-title">Legend colour <span class="label-hint">(the group this room is coloured as)</span></span>
-            <div class="legend-chips" id="editor-legends" role="radiogroup" aria-label="Legend colour"></div>
-            <details class="legend-add">
-              <summary>+ Add a new legend</summary>
-              <div class="legend-add-row">
-                <input type="text" id="new-legend-name" maxlength="30" placeholder="Legend name" autocomplete="off" aria-label="New legend name" />
-                <input type="color" id="new-legend-color" value="#0ea5e9" aria-label="New legend colour" />
-                <button type="button" class="btn btn-secondary btn-sm" id="new-legend-add">Add legend</button>
-              </div>
-            </details>
-          </div>
-          <label class="check-row"><input type="checkbox" id="editor-unavailable" /> Mark as <strong>unavailable</strong> (red stripes on the map)</label>
-          <div class="admin-row">
-            <button type="button" class="btn btn-primary btn-sm" id="editor-save">Save</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="editor-reset">Reset to original</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="editor-close">Close</button>
-          </div>
-          </fieldset>
-          <p class="form-note" id="editor-message" role="status" aria-live="polite"></p>
-        </section>
-
-        <details class="legend-box" id="legend-box">
-          <summary>Legend</summary>
-        <ul class="legend" aria-label="Map legend">
-          <li><span class="swatch cat-blue"></span>CSS labs &amp; TESDA</li>
-          <li><span class="swatch cat-orange"></span>Science, food &amp; computer labs</li>
-          <li><span class="swatch cat-yellow"></span>Offices &amp; services</li>
-          <li><span class="swatch cat-green"></span>Classrooms</li>
-          <li><span class="swatch cat-purple"></span>Faculty offices</li>
-          <li><span class="swatch cat-gray"></span>Other rooms</li>
-          <li><span class="swatch swatch-pwd"></span>PWD route (elevator &amp; ramps)</li>
-        </ul>
-        </details>
+        </div>
       </section>
 
     </main>

@@ -18,6 +18,9 @@ if (path) {
   const line = svg.querySelector('#route-line');
   line.setAttribute('d', path.map((id, i) => `${i ? 'L' : 'M'} ${graph.nodes[id].x} ${graph.nodes[id].y}`).join(' '));
   line.setAttribute('pathLength', '1'); // lets the CSS draw animation work at any size
+  const casing = svg.querySelector('#route-casing');
+  casing.setAttribute('d', line.getAttribute('d'));
+  casing.setAttribute('pathLength', '1');
 
   const start = graph.nodes[FROM];
   const end = graph.nodes[TO];

@@ -11,3 +11,11 @@ node_modules
 .git
 .DS_Store
 .npmrc
+# server code, tests and notes are not part of the public website
+/wrangler.toml
+/worker
+/test
+/logbook
+*.md
+*.mjs
+.gitignore
