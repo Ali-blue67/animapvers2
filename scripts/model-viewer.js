@@ -56,6 +56,49 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.listenToKeyEvents(canvas);
+controls.zoomToCursor = true; // zoom toward the mouse pointer, or the middle of a pinch
+
+// ---------- Zooming in close ----------
+// The camera zooms toward a pivot point. After panning, that pivot can hang in empty air, and the zoom
+// slows to a stop in front of it. So just before every zoom we move the pivot to the depth of whatever
+// is under the pointer. It stays on the line of sight, so the picture does not jump.
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function pivotToPoint(clientX, clientY) {
+  if (!currentModel) return;
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  camera.updateMatrixWorld();
+  raycaster.setFromCamera({ x: ((clientX - r.left) / r.width) * 2 - 1, y: 1 - ((clientY - r.top) / r.height) * 2 }, camera);
+  const hit = raycaster.intersectObject(currentModel, true)[0];
+  const point = hit ? hit.point : raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
+  if (!point) return; // pointing at the sky
+  const forward = camera.getWorldDirection(new THREE.Vector3());
+  const depth = point.clone().sub(camera.position).dot(forward);
+  if (depth > 0) controls.target.copy(camera.position).addScaledVector(forward, Math.max(depth, controls.minDistance));
+}
+
+// These run before the camera controls (capture phase on the parent element).
+container.addEventListener('wheel', (event) => {
+  if (event.target !== canvas) return;
+  controls.zoomSpeed = 2; // one notch of the mouse wheel moves a useful amount
+  pivotToPoint(event.clientX, event.clientY);
+}, { capture: true, passive: true });
+
+const fingers = new Map();
+container.addEventListener('pointerdown', (event) => {
+  if (event.target !== canvas) return;
+  controls.zoomSpeed = event.pointerType === 'touch' ? 1.3 : 2;
+  if (event.pointerType !== 'touch') return;
+  if (event.isPrimary) fingers.clear();
+  fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()];
+    pivotToPoint((a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+}, { capture: true });
+['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, (event) => fingers.delete(event.pointerId)));
 
 const loader = new GLTFLoader();
 let currentModel = null;
@@ -77,12 +120,22 @@ function frameCameraToObject(object) {
   const distance = ((maxDimension / (2 * Math.tan(fov / 2))) * 1.8) / Math.max(0.55, narrow);
 
   camera.position.set(center.x + distance * 0.6, center.y + distance * 0.5, center.z + distance * 0.6);
-  camera.near = maxDimension / 100;
+  camera.near = maxDimension / 1000; // small, so walls are not sliced away when very close
   camera.far = maxDimension * 100;
+  controls.minDistance = maxDimension * 0.03; // closest zoom: a single room label fills the screen
+  groundPlane.constant = -box.min.y;
   camera.updateProjectionMatrix();
 
   controls.target.copy(center);
   controls.update();
+}
+
+// Keeps lettering painted on the model readable when seen at an angle.
+function sharpenTextures(object) {
+  const level = renderer.capabilities.getMaxAnisotropy();
+  object.traverse((child) => {
+    [].concat(child.material || []).forEach((m) => { if (m.map) m.map.anisotropy = level; });
+  });
 }
 
 function disposeObject(object) {
@@ -157,6 +210,7 @@ function loadLevel(levelId) {
       hideEmpty();
       currentModel = gltf.scene;
       scene.add(currentModel);
+      sharpenTextures(currentModel);
       frameCameraToObject(currentModel);
       statusEl.textContent = HINT;
       finishFirstLoad();
