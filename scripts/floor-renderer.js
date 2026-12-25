@@ -80,9 +80,9 @@ export function fitText(name, code, w, h) {
     const maxChars = Math.max(2, Math.floor((w - padX * 2) / charW));
     const lines = wrapLabel(name, maxChars);
     const codeSize = Math.max(7, size * 0.86);
-    const codeFits = !code || String(code).length * codeSize * 0.58 <= w - padX * 2;
-    const total = lines.length * size * 1.18 + (code ? codeSize * 1.3 : 0);
-    return { size, codeSize, lines, lineHeight: size * 1.18, total, maxChars, ok: total <= h - padY * 2 && codeFits };
+    const codeLines = code ? wrapLabel(code, Math.max(2, Math.floor((w - padX * 2) / (codeSize * 0.58)))) : [];
+    const total = lines.length * size * 1.18 + codeLines.length * codeSize * 1.3;
+    return { size, codeSize, lines, codeLines, lineHeight: size * 1.18, total, maxChars, ok: total <= h - padY * 2 };
   };
   const start = fontFor(w, h);
   const floorSize = Math.max(6.5, start * 0.78);
@@ -96,7 +96,20 @@ export function fitText(name, code, w, h) {
     const m = measure(size);
     if (m.ok) return m;
   }
-  return measure(5.5);
+  // Too long even at the smallest size: leave out the description, then shorten the name with "…".
+  // (Hovering the room still shows the full name.)
+  const m = measure(5.5);
+  if (!m.ok) {
+    const room = Math.max(1, Math.floor((h - padY * 2) / m.lineHeight));
+    m.codeLines = [];
+    if (m.lines.length > room) {
+      m.lines.length = room;
+      m.lines[room - 1] = `${m.lines[room - 1].slice(0, m.maxChars - 1)}\u2026`;
+    }
+    m.total = m.lines.length * m.lineHeight;
+    m.ok = m.total <= h - padY * 2;
+  }
+  return m;
 }
 
 // Which pictogram a marker gets (data can name one directly via iconName).
@@ -155,11 +168,22 @@ function renderRoom(root, r) {
   if (lg.custom) rectAttrs.style = `--room-line:${lg.color};--room-fill:${legendFill(lg.color)}`;
   group.appendChild(svgEl('rect', rectAttrs));
 
-  // Title (bigger) + description (smaller, usually the room number), always inside the box.
-  const fit = fitText(r.name, r.code, w, h);
-  const away = Math.sign(r.y - r.hallY0) || 0;
-  // The writing is centred in the box, both across and up/down.
-  const top = r.y - fit.total / 2;
+  // An unavailable room also needs space for its badge. The badge gets its own strip under the writing,
+  // so the two can never overlap: the full "UNAVAILABLE" pill if it fits, else just the "no entry"
+  // icon, else no badge (the red stripes and red border still mark the room).
+  let fit = fitText(r.name, r.code, w, h);
+  let badgeKind = null;
+  let badgeSpace = 0;
+  if (r.unavailable) {
+    for (const [kind, space] of [['pill', 19], ['icon', 17]]) {
+      if (kind === 'pill' && w < 84) continue;
+      const smaller = fitText(r.name, r.code, w, h - space);
+      if (smaller.ok) { fit = smaller; badgeKind = kind; badgeSpace = space; break; }
+    }
+    group.appendChild(svgEl('rect', { x: r.x - w / 2, y: r.y - h / 2, width: w, height: h, rx: 6, fill: 'url(#hatch)', class: 'unavail-hatch' }));
+  }
+  // Writing (plus badge) is centred in the box, both across and up/down.
+  const top = r.y - (fit.total + badgeSpace) / 2;
 
   const nameText = svgEl('text', { x: r.x, y: top + fit.lineHeight / 2, class: 'room-name', style: `font-size:${fit.size}px` });
   fit.lines.forEach((line, i) => {
@@ -169,28 +193,30 @@ function renderRoom(root, r) {
   });
   group.appendChild(nameText);
 
-  if (r.code) {
-    const codeText = svgEl('text', {
-      x: r.x, y: top + fit.lines.length * fit.lineHeight + fit.codeSize * 0.7, class: 'room-code', style: `font-size:${fit.codeSize}px`,
+  if (fit.codeLines.length) {
+    const codeTop = top + fit.lines.length * fit.lineHeight + fit.codeSize * 0.7;
+    const codeText = svgEl('text', { x: r.x, y: codeTop, class: 'room-code', style: `font-size:${fit.codeSize}px` });
+    fit.codeLines.forEach((line, i) => {
+      const span = svgEl('tspan', { x: r.x, dy: i === 0 ? 0 : fit.codeSize * 1.3 });
+      span.textContent = line;
+      codeText.appendChild(span);
     });
-    codeText.textContent = r.code;
     group.appendChild(codeText);
   }
 
-  if (r.unavailable) {
-    group.appendChild(svgEl('rect', { x: r.x - w / 2, y: r.y - h / 2, width: w, height: h, rx: 6, fill: 'url(#hatch)', class: 'unavail-hatch' }));
-    const oy = r.y - away * Math.min(h * 0.28, 30);
+  if (badgeKind) {
+    const oy = top + fit.total + badgeSpace / 2 + 1;
     const badge = svgEl('g', { class: 'unavail-badge' });
-    if (w >= 96) {
-      badge.appendChild(svgEl('rect', { x: r.x - 38, y: oy - 11, width: 76, height: 22, rx: 11 }));
-      placeIcon(badge, 'ban', r.x - 26, oy, 0.55);
-      const t = svgEl('text', { x: r.x + 6, y: oy });
+    if (badgeKind === 'pill') {
+      badge.appendChild(svgEl('rect', { x: r.x - 38, y: oy - 8, width: 76, height: 16, rx: 8 }));
+      placeIcon(badge, 'ban', r.x - 29, oy, 0.45);
+      // The text starts just after the icon and is held to a set width, so it stays inside the pill on every device.
+      const t = svgEl('text', { x: r.x - 21, y: oy, textLength: 54, lengthAdjust: 'spacingAndGlyphs' });
       t.textContent = 'UNAVAILABLE';
       badge.appendChild(t);
     } else {
-      // Narrow room: just the "no entry" icon so nothing sticks out of the box.
-      badge.appendChild(svgEl('circle', { cx: r.x, cy: oy, r: 11 }));
-      placeIcon(badge, 'ban', r.x, oy, 0.6);
+      badge.appendChild(svgEl('circle', { cx: r.x, cy: oy, r: 7.5 }));
+      placeIcon(badge, 'ban', r.x, oy, 0.45);
     }
     group.appendChild(badge);
   }
