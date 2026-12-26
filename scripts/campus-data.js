@@ -455,7 +455,7 @@ const floor2 = buildFloor({
 });
 
 const floor3 = buildFloor({
-  id: 'level-3', label: '3rd Floor', k: 1.25, hallWidth: 24,
+  id: 'level-3', label: '3rd Floor', k: 1.25, hallWidth: 24, panZoom: true,
   corridors: [
     { pts: [[989, 202], [160 - JOG / 1.25, 202], [160 - JOG / 1.25, 202 + JOG_AT * 381], [160, 202 + JOG_AT * 381], [160, 583], [983, 583]] },
     { pts: [[979, 202], [979, 256]] },
@@ -480,7 +480,7 @@ const floor3 = buildFloor({
 });
 
 const floor4 = buildFloor({
-  id: 'level-4', label: '4th Floor', k: 1.25, hallWidth: 24,
+  id: 'level-4', label: '4th Floor', k: 1.25, hallWidth: 24, panZoom: true,
   corridors: [
     { pts: [[970, 201], [138 - JOG / 1.25, 201], [138 - JOG / 1.25, 201 + JOG_AT * 384], [138, 201 + JOG_AT * 384], [138, 585], [1007, 585]] },
     { pts: [[961, 201], [961, 244]] },
